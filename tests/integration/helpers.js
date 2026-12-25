@@ -11,6 +11,7 @@ export async function resetDatabase() {
   await db().project.deleteMany();
   await db().user.deleteMany();
   await db().rateLimit.deleteMany();
+  await db().aiUsage.deleteMany();
 }
 
 /** @param {string} path @param {{ method?: string, body?: unknown, cookie?: string, origin?: string }} [options] */

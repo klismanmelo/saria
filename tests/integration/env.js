@@ -7,4 +7,9 @@ Object.assign(process.env, {
   SMTP_URL: "memory:",
   EMAIL_FROM: "SArIA <teste@saria.local>",
   AUTH_RATE_LIMIT: "false",
+  // Chave de mentira: as chamadas vão para o servidor local de tests/support.
+  ANTHROPIC_API_KEY: "chave-de-teste",
+  AI_MODEL: "claude-opus-5-6",
+  AI_LIMIT_USER_USD: "5",
+  AI_LIMIT_PROJECT_USD: "20",
 });

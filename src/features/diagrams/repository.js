@@ -1,3 +1,4 @@
+import { DomainError } from "#src/domain/errors.js";
 import { db } from "#src/lib/db.js";
 
 /** Toda consulta exige o projeto e quem pede, mesmo depois da autorização. */
@@ -5,6 +6,8 @@ import { db } from "#src/lib/db.js";
 /** @typedef {import("#src/domain/diagrams/schema.js").Diagram} Diagram */
 /** @typedef {{ projectId: string, diagramId: string, userId: string }} Scope */
 /** @typedef {import("#src/generated/prisma/client.ts").VersionReason} VersionReason */
+/** @typedef {import("#src/domain/diagrams/schema.js").Operation} Operation */
+/** @typedef {{ suggestionId: string, status: "ACCEPTED" | "PARTIAL" | "REJECTED" }} Decision */
 
 const AUTO_VERSIONS_KEPT = 50;
 
@@ -62,9 +65,11 @@ export async function findDiagram(scope) {
 /**
  * @param {string} projectId @param {string} userId
  * @param {{ name: string, type: string, content: Diagram }} data
+ * @param {Decision} [decision] encerra a proposta que deu origem ao diagrama
  */
-export const insertDiagram = (projectId, userId, data) =>
+export const insertDiagram = (projectId, userId, data, decision) =>
   db().$transaction(async (tx) => {
+    if (decision) await decide(tx, { projectId, userId }, decision);
     const diagram = await tx.diagram.create({ data: { ...data, projectId }, select: summaryFields });
     await tx.activityEvent.create({
       data: { projectId, actorId: userId, type: "diagram.created", data: { name: data.name } },
@@ -94,10 +99,12 @@ export const removeDiagram = (scope, name) =>
  * Troca o conteúdo se a revisão ainda for a lida. Devolve `false` em conflito.
  * `snapshot` guarda o conteúdo anterior como versão, na mesma transação.
  * @param {Scope} scope
- * @param {{ revision: number, content: Diagram, saveId?: string, snapshot?: { reason: VersionReason, content: Diagram }, event?: string }} change
+ * `decision` encerra a proposta junto com a gravação.
+ * @param {{ revision: number, content: Diagram, saveId?: string, snapshot?: { reason: VersionReason, content: Diagram }, event?: string, decision?: Decision }} change
  */
-export const replaceContent = (scope, { revision, content, saveId, snapshot, event }) =>
+export const replaceContent = (scope, { revision, content, saveId, snapshot, event, decision }) =>
   db().$transaction(async (tx) => {
+    if (decision) await decide(tx, scope, decision);
     const { count } = await tx.diagram.updateMany({
       where: { ...scoped(scope), revision },
       data: { content, revision: revision + 1, lastSaveId: saveId ?? null },
@@ -158,4 +165,48 @@ export async function findVersion(scope, versionId) {
     select: { ...versionFields, content: true },
   });
   return row && { ...row, content: /** @type {Diagram} */ (/** @type {unknown} */ (row.content)) };
+}
+
+const suggestionFields = /** @type {const} */ ({
+  id: true,
+  diagramId: true,
+  name: true,
+  type: true,
+  summary: true,
+  operations: true,
+  status: true,
+  createdAt: true,
+});
+
+/**
+ * Só uma decisão vale. A segunda pessoa a decidir recebe um conflito.
+ * @param {import("#src/generated/prisma/client.ts").Prisma.TransactionClient} tx
+ * @param {{ projectId: string, userId: string }} scope @param {Decision} decision
+ */
+async function decide(tx, { projectId, userId }, { suggestionId, status }) {
+  const { count } = await tx.suggestion.updateMany({
+    where: { id: suggestionId, projectId, project: memberOf(userId), status: "PENDING" },
+    data: { status, decidedAt: new Date() },
+  });
+  if (count === 0) throw new DomainError("SUGGESTION_DECIDED");
+}
+
+/** @param {{ projectId: string, userId: string }} scope @param {string} suggestionId */
+export const rejectSuggestionRow = (scope, suggestionId) =>
+  db().$transaction((tx) => decide(tx, scope, { suggestionId, status: "REJECTED" }));
+
+/**
+ * @param {{ projectId: string, userId: string }} scope
+ * @param {{ messageId: string, diagramId: string | null, name: string, type: string, summary: string, operations: Operation[] }} data
+ */
+export const insertSuggestion = async ({ projectId, userId }, data) =>
+  (await db().suggestion.create({ data: { ...data, projectId, authorId: userId }, select: { id: true } })).id;
+
+/** @param {{ projectId: string, userId: string }} scope @param {string} suggestionId */
+export async function findSuggestion({ projectId, userId }, suggestionId) {
+  const row = await db().suggestion.findFirst({
+    where: { id: suggestionId, projectId, project: memberOf(userId) },
+    select: suggestionFields,
+  });
+  return row && { ...row, operations: /** @type {Operation[]} */ (/** @type {unknown} */ (row.operations)) };
 }

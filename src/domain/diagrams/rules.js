@@ -7,7 +7,7 @@ import { TYPES, kindOf } from "./types.js";
 
 /**
  * @typedef {"DUPLICATE_ID" | "UNKNOWN_NODE" | "UNKNOWN_EDGE" | "UNKNOWN_KIND" | "INVALID_PARENT"
- *   | "TOO_LARGE" | "SELF_EDGE" | "NO_INCOMING" | "NO_OUTGOING" | "SINGLE_PARENT" | "CYCLE"} DiagramProblem
+ *   | "TOO_LARGE" | "SELF_EDGE" | "NO_INCOMING" | "NO_OUTGOING" | "SINGLE_PARENT" | "CYCLE" | "NO_CHANGES"} DiagramProblem
  */
 
 /** @param {DiagramProblem} problem @param {string} [id] @returns {never} */
