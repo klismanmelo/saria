@@ -169,6 +169,12 @@ describe("conversa", () => {
     expect(JSON.stringify(api.requests.at(-1).messages)).not.toContain("Dois");
   });
 
+  test("falta de crédito é diferente de falha", async () => {
+    script = [{ status: 400, message: "Your credit balance is too low to access the Anthropic API." }, { status: 400 }];
+    expect(await ask("Um")).toMatchObject({ status: "FAILED", errorCode: "AI_NO_CREDIT" });
+    expect(await ask("Dois")).toMatchObject({ status: "FAILED", errorCode: "AI_UNAVAILABLE" });
+  });
+
   test("recusa do modelo vira mensagem própria", async () => {
     script = [{ stop: "refusal" }];
     expect(await ask("Pedido")).toMatchObject({ status: "FAILED", errorCode: "AI_REFUSED" });

@@ -11,6 +11,7 @@ import { createServer } from "node:http";
  * @property {string} [stop]
  * @property {boolean} [hang] envia o texto e nunca termina
  * @property {number} [status] responde com este erro HTTP
+ * @property {string} [message] mensagem do erro
  * @property {number} [delay] pausa entre os trechos do texto, em ms
  */
 
@@ -26,10 +27,10 @@ export async function startFakeAnthropic(respond, port = 0) {
     for await (const chunk of request) raw += chunk;
     const body = JSON.parse(raw || "{}");
     requests.push(body);
-    const { text = "", tools = [], stop, hang, status, delay = 0 } = respond(body);
+    const { text = "", tools = [], stop, hang, status, message = "falha simulada", delay = 0 } = respond(body);
     if (status) {
       response.writeHead(status, { "content-type": "application/json", "x-should-retry": "false" });
-      response.end(JSON.stringify({ type: "error", error: { type: "api_error", message: "falha simulada" } }));
+      response.end(JSON.stringify({ type: "error", error: { type: "api_error", message } }));
       return;
     }
     response.on("close", () => {

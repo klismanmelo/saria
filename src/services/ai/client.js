@@ -74,8 +74,11 @@ const usageOf = (usage) => ({
 /** @param {unknown} error */
 function translated(error) {
   const status = error instanceof Anthropic.APIError ? error.status : undefined;
+  // Sem saldo, a API responde 400 e só a mensagem diz o motivo; 402 é problema de pagamento.
+  const unpaid = status === 402 || (status === 400 && error instanceof Error && /credit balance/i.test(error.message));
   // O corpo do erro pode citar a conversa, então só o código vai para o registro.
-  console.error(`[ia] falha na chamada: ${error instanceof Error ? error.constructor.name : typeof error} ${status ?? ""}`);
+  console.error(`[ia] falha na chamada: ${error instanceof Error ? error.constructor.name : typeof error} ${status ?? ""}${unpaid ? " (sem crédito)" : ""}`);
+  if (unpaid) return new DomainError("AI_NO_CREDIT");
   if (status === 401 || status === 403) return new DomainError("AI_NOT_CONFIGURED");
   if (status === 429 || status === 529) return new DomainError("AI_BUSY");
   return new DomainError("AI_UNAVAILABLE");

@@ -37,6 +37,7 @@ export class DomainError extends Error {
  *   | "AI_LIMIT_USER"
  *   | "AI_LIMIT_PROJECT"
  *   | "AI_NOT_CONFIGURED"
+ *   | "AI_NO_CREDIT"
  *   | "AI_BUSY"
  *   | "AI_UNAVAILABLE"
  *   | "AI_TIMEOUT"

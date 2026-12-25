@@ -424,6 +424,7 @@ export const t = {
     AI_LIMIT_USER: "Você chegou ao limite de uso da IA nas últimas 24 horas. Ele se libera aos poucos.",
     AI_LIMIT_PROJECT: "Este projeto chegou ao limite de uso da IA nas últimas 24 horas. Ele se libera aos poucos.",
     AI_NOT_CONFIGURED: "A IA não está configurada neste servidor, ou a chave dela foi recusada.",
+    AI_NO_CREDIT: "A conta da Anthropic usada por este servidor está sem crédito.",
     AI_BUSY: "A IA está com muita demanda agora. Tente de novo em um minuto.",
     AI_UNAVAILABLE: "A resposta foi interrompida por uma falha na IA. Tente de novo.",
     AI_TIMEOUT: "A resposta demorou demais e foi interrompida. Tente dividir o pedido.",

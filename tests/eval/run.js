@@ -81,6 +81,8 @@ try {
       for (let item = queue.shift(); item; item = queue.shift()) {
         const result = await evaluate(item, projectId ?? "", diagramIds);
         results.push(result);
+        // Sem chave válida ou sem crédito, os outros pedidos falhariam igual.
+        if (["AI_NO_CREDIT", "AI_NOT_CONFIGURED"].includes(result.errorCode)) queue.length = 0;
         const state = result.problems.length ? `✗ ${result.problems.join("; ")}` : "✓";
         console.log(`${String(item.number).padStart(2)}. ${usd(result.costMicros)} ${(result.ms / 1000).toFixed(0)} s ${state} | ${item.text}`);
       }
