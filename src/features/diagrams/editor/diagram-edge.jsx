@@ -4,12 +4,13 @@ import { BaseEdge, EdgeLabelRenderer, useReactFlow } from "@xyflow/react";
 import { memo, useState } from "react";
 import { useEditor, useEditorState } from "./context.js";
 import { LabelInput } from "./label-input.jsx";
+import { MARKS, MarkBadge } from "./marks.jsx";
 import { messageIndexAt, moveMessage } from "#src/domain/diagrams/sequence.js";
 import { cn } from "#src/lib/cn.js";
 import { t } from "#src/messages/pt-br.js";
 
 export const DiagramEdge = memo(function DiagramEdge({ id, data, selected }) {
-  const { edge, route, ordered, tree } = data;
+  const { edge, route, ordered, tree, mark } = data;
   const { store, editable } = useEditor();
   const { screenToFlowPosition } = useReactFlow();
   const editing = useEditorState((state) => state.editing === id);
@@ -17,7 +18,7 @@ export const DiagramEdge = memo(function DiagramEdge({ id, data, selected }) {
   const message = edge.props.message;
   const self = ordered && edge.source === edge.target;
   const marker = message === "async" || message === "reply" ? "open" : "arrow";
-  const visible = edge.label || editing || (ordered && selected);
+  const visible = mark || edge.label || editing || (ordered && selected);
 
   const finishEdit = (label) => {
     store.edit(null);
@@ -49,12 +50,12 @@ export const DiagramEdge = memo(function DiagramEdge({ id, data, selected }) {
         id={id}
         path={route.path}
         interactionWidth={18}
-        markerEnd={tree ? undefined : `url(#${selected ? "saria-selected-" : "saria-"}${marker})`}
+        markerEnd={tree ? undefined : `url(#saria-${selected ? "selected-" : mark ? `${mark}-` : ""}${marker})`}
         className="edge-line"
         style={{
-          stroke: selected ? "var(--accent-ink)" : "var(--control)",
-          strokeWidth: selected ? 2.5 : 1.5,
-          strokeDasharray: message === "reply" ? "6 4" : undefined,
+          stroke: selected ? "var(--accent-ink)" : mark ? MARKS[mark].color : "var(--control)",
+          strokeWidth: selected || mark ? 2.5 : 1.5,
+          strokeDasharray: message === "reply" || mark === "removed" ? "6 4" : undefined,
         }}
       />
       {visible && (
@@ -71,7 +72,12 @@ export const DiagramEdge = memo(function DiagramEdge({ id, data, selected }) {
             onDoubleClick={() => editable && store.edit(id)}
             {...drag}
           >
-            {editing ? <LabelInput value={edge.label} onDone={finishEdit} className="min-w-24 text-center" /> : edge.label || t.diagram.editor.untitled}
+            {editing ? <LabelInput value={edge.label} onDone={finishEdit} className="min-w-24 text-center" /> : (
+              <>
+                {mark && <MarkBadge mark={mark} iconOnly={Boolean(edge.label)} className="mr-1 align-middle" />}
+                <span className={cn(mark === "removed" && "line-through")}>{edge.label || (mark ? "" : t.diagram.editor.untitled)}</span>
+              </>
+            )}
           </div>
         </EdgeLabelRenderer>
       )}
@@ -83,7 +89,7 @@ export const DiagramEdge = memo(function DiagramEdge({ id, data, selected }) {
 export const EdgeMarkers = () => (
   <svg aria-hidden className="absolute size-0">
     <defs>
-      {[["saria-", "var(--control)"], ["saria-selected-", "var(--accent-ink)"]].map(([prefix, color]) => (
+      {[["saria-", "var(--control)"], ["saria-selected-", "var(--accent-ink)"], ...Object.entries(MARKS).map(([mark, { color }]) => [`saria-${mark}-`, color])].map(([prefix, color]) => (
         <g key={prefix}>
           <marker id={`${prefix}arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M0 1L9 5L0 9Z" fill={color} />

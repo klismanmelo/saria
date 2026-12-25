@@ -67,3 +67,31 @@ Para a Fase 6: as operações servem como estão, mas toda junção precisa pass
 ## 14. Na sequência, a ordem define a posição
 
 As mensagens guardam um número de ordem. Mover uma mensagem usa um valor entre as vizinhas, então só ela muda, o que evita conflito na edição simultânea.
+
+## 15. A IA propõe por listas, sem campos opcionais
+
+O modo estrito da API garante o formato, mas recusa esquemas complexos e objetos de chaves livres. Por isso a proposta é feita de listas (criar, alterar, remover), as propriedades são pares de chave e valor, e texto vazio quer dizer "nenhum". O modelo não informa posições: a SArIA calcula o lugar.
+
+Formato certo não quer dizer diagrama válido. O servidor converte para operações e aplica as regras do editor. Se algo falha, o erro volta ao modelo para ele corrigir, em até seis chamadas por resposta. Uma resposta cortada ou recusada nunca vira proposta.
+
+## 16. A prévia e o servidor fazem o mesmo cálculo
+
+`planProposal` roda no navegador para a prévia e no servidor ao aceitar, então a pessoa recebe o que viu. O navegador envia só quais itens aceitou e a revisão que estava na tela. Se o diagrama mudou, a resposta é 409. Antes de aplicar, o servidor guarda uma versão, e no editor aceitar também pode ser desfeito.
+
+## 17. O histórico da conversa só cresce
+
+A API recusa uma conversa em que mensagens antigas foram editadas, e o cache depende de o início não mudar. Por isso as instruções são fixas, e o contexto e o diagrama vão junto do pedido, só quando mudaram. Se as instruções ou o modelo mudarem, o raciocínio guardado das respostas antigas é descartado e o texto fica.
+
+Respostas que falharam saem do que a IA lê. As interrompidas ficam, com um aviso, para a pessoa poder corrigir o rumo.
+
+## 18. O custo é reservado antes de cada chamada
+
+Cada chamada registra uma estimativa, sob uma trava por pessoa e por projeto, e depois troca pelo consumo real. Assim, pedidos simultâneos não passam juntos pela mesma folga. Uma chamada interrompida mantém a estimativa, porque a API cobra o que já gerou sem informar quanto. Os preços ficam em `src/services/ai/config.js` e precisam ser revistos quando a Anthropic mudar a tabela.
+
+## 19. Conversas são de quem as começou
+
+Outros membros do projeto não veem a conversa, só as propostas que recebem o link para revisar. O contexto do projeto é de todos. À Anthropic vão o contexto, os nomes dos diagramas e o conteúdo dos que entram na resposta. Nome e e-mail da pessoa não vão.
+
+## 20. Recusa do modelo é mostrada, sem trocar de modelo
+
+A API permite repetir em outro modelo um pedido recusado. A SArIA mostra a recusa, porque trocar em silêncio mudaria a qualidade e o custo sem a pessoa saber.

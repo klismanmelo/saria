@@ -10,7 +10,7 @@ export function ProjectOverview({ project, activity, children }) {
   const editable = can(project.role, "project.update");
   const settingsHref = `/projetos/${project.id}/configuracoes`;
   return (
-    <>
+    <div className="@container">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="min-w-0 text-title break-words">{project.name}</h1>
         {editable && (
@@ -19,7 +19,7 @@ export function ProjectOverview({ project, activity, children }) {
           </Button>
         )}
       </div>
-      <div className="mt-8 grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="mt-8 grid items-start gap-10 @4xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="grid min-w-0 max-w-3xl gap-10">
           <section>
             <h2 className="text-heading">{t.project.description}</h2>
@@ -50,6 +50,6 @@ export function ProjectOverview({ project, activity, children }) {
         </div>
         <TitleBlock project={project} />
       </div>
-    </>
+    </div>
   );
 }

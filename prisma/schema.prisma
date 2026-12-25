@@ -19,11 +19,14 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  sessions    Session[]
-  accounts    Account[]
-  memberships ProjectMember[]
-  activities  ActivityEvent[]
-  versions    DiagramVersion[]
+  sessions      Session[]
+  accounts      Account[]
+  memberships   ProjectMember[]
+  activities    ActivityEvent[]
+  versions      DiagramVersion[]
+  conversations Conversation[]
+  suggestions   Suggestion[]
+  aiUsage       AiUsage[]
 
   @@map("user")
 }
@@ -103,9 +106,13 @@ model Project {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  members    ProjectMember[]
-  activities ActivityEvent[]
-  diagrams   Diagram[]
+  members       ProjectMember[]
+  activities    ActivityEvent[]
+  diagrams      Diagram[]
+  context       ProjectContext[]
+  conversations Conversation[]
+  suggestions   Suggestion[]
+  aiUsage       AiUsage[]
 
   @@map("project")
 }
@@ -151,8 +158,9 @@ model Diagram {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  versions DiagramVersion[]
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions    DiagramVersion[]
+  suggestions Suggestion[]
 
   @@index([projectId, updatedAt(sort: Desc)])
   @@map("diagram")
@@ -162,6 +170,7 @@ enum VersionReason {
   AUTO
   MANUAL
   RESTORE
+  PROPOSAL
 }
 
 model DiagramVersion {
@@ -180,4 +189,137 @@ model DiagramVersion {
 
   @@index([diagramId, createdAt(sort: Desc)])
   @@map("diagram_version")
+}
+
+enum ContextKind {
+  REQUIREMENT
+  CONSTRAINT
+  DECISION
+  NOTE
+}
+
+/// O que a equipe sabe sobre o sistema, um item por linha.
+model ProjectContext {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  projectId String      @db.Uuid
+  kind      ContextKind
+  text      String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_context")
+}
+
+/// Conversa de uma pessoa com a IA dentro de um projeto. Só ela vê.
+model Conversation {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  projectId String    @db.Uuid
+  userId    String    @db.Uuid
+  title     String
+  /// O que a IA já recebeu nesta conversa, para enviar só o que mudou.
+  state     Json      @default("{}")
+  /// Enquanto uma resposta é gerada, nenhuma outra começa.
+  busyUntil DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  project  Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([projectId, userId, updatedAt(sort: Desc)])
+  @@map("conversation")
+}
+
+enum MessageStatus {
+  RUNNING
+  DONE
+  CANCELED
+  FAILED
+}
+
+/// Um pedido da pessoa e a resposta da IA.
+model ChatMessage {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  projectId      String        @db.Uuid
+  conversationId String        @db.Uuid
+  request        String
+  reply          String        @default("")
+  status         MessageStatus @default(RUNNING)
+  errorCode      String?
+  /// Mensagens no formato original da API, reenviadas sem alteração.
+  turns          Json          @default("[]")
+  /// Identifica as instruções e o modelo que geraram `turns`.
+  contract       String        @default("")
+  createdAt      DateTime      @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  suggestion   Suggestion?
+  usage        AiUsage[]
+
+  @@index([conversationId, createdAt])
+  @@map("chat_message")
+}
+
+enum SuggestionStatus {
+  PENDING
+  ACCEPTED
+  PARTIAL
+  REJECTED
+}
+
+/// Alteração proposta, que só vale depois de aceita.
+model Suggestion {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  projectId  String           @db.Uuid
+  authorId   String?          @db.Uuid
+  messageId  String?          @unique @db.Uuid
+  /// Vazio quando a proposta cria um diagrama.
+  diagramId  String?          @db.Uuid
+  name       String
+  type       String
+  summary    String
+  operations Json
+  status     SuggestionStatus @default(PENDING)
+  createdAt  DateTime         @default(now())
+  decidedAt  DateTime?
+
+  project Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  message ChatMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  diagram Diagram?     @relation(fields: [diagramId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([diagramId])
+  @@map("suggestion")
+}
+
+/// Uma linha por chamada ao modelo. Nasce com a estimativa e termina com o real.
+model AiUsage {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  projectId        String?  @db.Uuid
+  userId           String?  @db.Uuid
+  /// Pedido que gerou a chamada. Um pedido pode ter várias.
+  messageId        String?  @db.Uuid
+  model            String
+  inputTokens      Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  outputTokens     Int      @default(0)
+  /// Milionésimos de dólar.
+  costMicros       Int
+  estimated        Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  project Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  message ChatMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+  @@index([userId, createdAt])
+  @@index([messageId])
+  @@map("ai_usage")
 }

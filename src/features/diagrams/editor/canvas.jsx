@@ -31,7 +31,7 @@ const mapColor = ({ data }) => (kindOf(data.type, data.node.kind)?.container ? "
 export const DRAG_TYPE = "application/x-saria-kind";
 
 export function Canvas({ onProblem }) {
-  const { store, editable } = useEditor();
+  const { store, editable, marks } = useEditor();
   const diagram = useEditorState((state) => state.diagram);
   const selection = useEditorState((state) => state.selection);
   const { screenToFlowPosition } = useReactFlow();
@@ -51,8 +51,8 @@ export function Canvas({ onProblem }) {
   }, [store, override]);
   const toElements = useMemo(() => createFlowElements(onResize), [onResize]);
   const { nodes, edges } = useMemo(
-    () => toElements(diagram, selection, overrides, editable),
-    [toElements, diagram, selection, overrides, editable],
+    () => toElements(diagram, selection, overrides, editable, marks),
+    [toElements, diagram, selection, overrides, editable, marks],
   );
 
   const applySelection = (kind, changes) => {

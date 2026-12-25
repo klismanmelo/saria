@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Modelos com preço conhecido em `src/services/ai/config.js`. */
+export const AI_MODELS = /** @type {const} */ (["claude-opus-5-6", "claude-sonnet-5-6"]);
+
 const schema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -9,6 +12,11 @@ const schema = z
     SMTP_URL: z.string().regex(/^(smtps?:\/\/|memory:$)/),
     EMAIL_FROM: z.string().min(3),
     AUTH_RATE_LIMIT: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
+    /** Sem chave, a SArIA funciona inteira, menos o chat. */
+    ANTHROPIC_API_KEY: z.string().default(""),
+    AI_MODEL: z.enum(AI_MODELS).default("claude-opus-5-6"),
+    AI_LIMIT_USER_USD: z.coerce.number().min(0).default(5),
+    AI_LIMIT_PROJECT_USD: z.coerce.number().min(0).default(20),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.SMTP_URL !== "memory:", {
     path: ["SMTP_URL"],

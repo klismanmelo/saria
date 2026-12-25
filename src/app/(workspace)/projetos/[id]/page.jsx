@@ -1,4 +1,6 @@
 import { can } from "#src/domain/projects/permissions.js";
+import { ProjectContext } from "#src/features/context/components/project-context.jsx";
+import { listContext } from "#src/features/context/service.js";
 import { DiagramList } from "#src/features/diagrams/components/diagram-list.jsx";
 import { listDiagrams } from "#src/features/diagrams/service.js";
 import { ProjectOverview } from "#src/features/projects/components/project-overview.jsx";
@@ -15,12 +17,13 @@ export async function generateMetadata({ params }) {
 export default async function Page({ params }) {
   const actor = await requireActor();
   const { id } = await params;
-  const [project, activity, diagrams] = await orNotFound(
-    Promise.all([getProject(actor, id), getProjectActivity(actor, id), listDiagrams(actor, id)]),
+  const [project, activity, diagrams, context] = await orNotFound(
+    Promise.all([getProject(actor, id), getProjectActivity(actor, id), listDiagrams(actor, id), listContext(actor, id)]),
   );
   return (
     <ProjectOverview project={project} activity={activity}>
       <DiagramList projectId={id} diagrams={diagrams} editable={can(project.role, "diagram.edit")} />
+      <ProjectContext projectId={id} items={context} editable={can(project.role, "context.manage")} />
     </ProjectOverview>
   );
 }

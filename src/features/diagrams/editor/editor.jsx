@@ -3,7 +3,7 @@
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { Download, Ellipsis, Expand, History, Keyboard, Minimize2, Redo2, Scan, Undo2, Workflow, ZoomIn, ZoomOut } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "./canvas.jsx";
 import { addBranch, addNode, connect, extract, group, insert, removeSelection, ungroup } from "./commands.js";
@@ -20,10 +20,12 @@ import { IconButton } from "#src/components/ui/icon-button.jsx";
 import { Menu, MenuItem } from "#src/components/ui/menu.jsx";
 import { useToast } from "#src/components/ui/toast.jsx";
 import { TYPES } from "#src/domain/diagrams/types.js";
+import { SuggestionReview } from "#src/features/diagrams/review/suggestion-review.jsx";
 import { downloadDiagram } from "#src/features/diagrams/export.js";
 import { organize } from "#src/features/diagrams/layout.js";
 import { api } from "#src/lib/api-client.js";
 import { cn } from "#src/lib/cn.js";
+import { focusStore } from "#src/lib/focus.js";
 import { errorMessage, t } from "#src/messages/pt-br.js";
 
 const text = t.diagram.editor;
@@ -87,6 +89,8 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
   const [panel, setPanel] = useState(/** @type {"versions" | "shortcuts" | null} */ (null));
   const [canvasOnly, setCanvasOnly] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const router = useRouter();
+  const suggestionId = useSearchParams().get("proposta");
 
   const onProblem = useCallback(
     (problem) => toast(t.diagram.problems[problem] ?? t.errors.DIAGRAM_INVALID, "error"),
@@ -119,6 +123,19 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
     document.documentElement.toggleAttribute("data-canvas-only", canvasOnly);
     return () => document.documentElement.removeAttribute("data-canvas-only");
   }, [canvasOnly]);
+
+  // O chat pergunta e propõe sobre o que está nesta tela.
+  useEffect(() => {
+    /** @param {import("./store.js").EditorState} state */
+    const publish = ({ selection }) =>
+      focusStore.setState({ diagram: { id, name, selection: [...selection.nodes, ...selection.edges], prepare: saver.flush } });
+    publish(store.getState());
+    const stop = store.subscribe((state, before) => state.selection !== before.selection && publish(state));
+    return () => {
+      stop();
+      focusStore.setState({ diagram: null });
+    };
+  }, [store, saver, id, name]);
 
   const actions = useMemo(() => {
     const state = () => store.getState();
@@ -224,6 +241,30 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
     [store, editable, diagrams, id, project.id],
   );
   const failed = status.value === "conflict" || status.value === "failed";
+  const closeReview = () => router.replace(`/projetos/${project.id}/diagramas/${id}`);
+
+  if (suggestionId && !failed) {
+    return (
+      <SuggestionReview
+        key={suggestionId}
+        projectId={project.id}
+        suggestionId={suggestionId}
+        diagramId={id}
+        reviewer={editable}
+        prepare={async () => {
+          await saver.flush();
+          return { diagram: store.getState().diagram, revision: saver.revision() };
+        }}
+        onAccepted={({ operations, revision }) => {
+          saver.advance(revision);
+          store.commit(operations, { saved: true, select: {} });
+          closeReview();
+        }}
+        onLeave={closeReview}
+        onConflict={reload}
+      />
+    );
+  }
 
   return (
     <EditorContext value={context}>

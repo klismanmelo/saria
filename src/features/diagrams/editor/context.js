@@ -7,6 +7,7 @@ import { useStore } from "zustand";
  * @property {boolean} editable
  * @property {{ id: string, name: string }[]} diagrams outros diagramas do projeto
  * @property {(diagramId: string) => string} diagramHref
+ * @property {ReadonlyMap<string, import("#src/domain/diagrams/proposal.js").Mark>} [marks] o que uma proposta muda, na revisão
  */
 
 export const EditorContext = createContext(/** @type {EditorContextValue | null} */ (null));

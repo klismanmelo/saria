@@ -1,10 +1,14 @@
 import { z } from "zod";
+import { planProposal } from "./plan.js";
 import { applyOperations } from "#src/domain/diagrams/operations.js";
+import { asChanges, changesProposal, decisionSchema, itemsOf, newDiagramProposal, toOperations } from "#src/domain/diagrams/proposal.js";
 import { assertValidDiagram } from "#src/domain/diagrams/rules.js";
 import {
+  DIAGRAM_NAME_MAX,
   createDiagramSchema,
   createVersionSchema,
   emptyDiagram,
+  operationsSchema,
   renameDiagramSchema,
   restoreVersionSchema,
   saveDiagramSchema,
@@ -15,12 +19,15 @@ import {
   findDiagram,
   findDiagramSummary,
   findLastVersion,
+  findSuggestion,
   findVersion,
   insertDiagram,
+  insertSuggestion,
   insertVersion,
   listDiagramNamesOf,
   listDiagramsFor,
   listVersionsFor,
+  rejectSuggestionRow,
   removeDiagram,
   renameDiagramRow,
   replaceContent,
@@ -157,4 +164,98 @@ export async function restoreVersion(actor, ref, input) {
     event: "diagram.restored",
   });
   if (!saved) throw new DomainError("DIAGRAM_CONFLICT");
+}
+
+/** @param {"n" | "e"} prefix */
+const newId = (prefix) => `${prefix}_${crypto.randomUUID().slice(0, 13)}`;
+
+/** Confere a estrutura e as regras do tipo antes de guardar. @param {import("#src/domain/diagrams/schema.js").Diagram} diagram @param {Parameters<typeof toOperations>[1]} changes */
+function checkedOperations(diagram, changes) {
+  const operations = toOperations(diagram, changes, newId);
+  if (operations.length === 0) throw new DomainError("DIAGRAM_INVALID", { problem: "NO_CHANGES" });
+  const parsed = operationsSchema.parse(operations);
+  planProposal(diagram, parsed);
+  return parsed;
+}
+
+/**
+ * Guarda a proposta de um diagrama novo. Nada é criado até alguém aceitar.
+ * @param {Actor} actor @param {string} projectId @param {string} messageId @param {unknown} input
+ */
+export async function proposeDiagram(actor, projectId, messageId, input) {
+  await authorizeProject(actor, projectId, "suggestion.create");
+  const proposal = newDiagramProposal.parse(input);
+  const { name } = createDiagramSchema.parse({ name: proposal.name.slice(0, DIAGRAM_NAME_MAX), type: proposal.type });
+  const operations = checkedOperations(emptyDiagram(proposal.type), asChanges(proposal));
+  return insertSuggestion(
+    { projectId, userId: actor.userId },
+    { messageId, diagramId: null, name, type: proposal.type, summary: proposal.summary, operations },
+  );
+}
+
+/** Guarda a proposta de alteração de um diagrama. @param {Actor} actor @param {string} projectId @param {string} messageId @param {unknown} input */
+export async function proposeChanges(actor, projectId, messageId, input) {
+  const { diagram_id: diagramId, ...changes } = changesProposal.parse(input);
+  const scope = await scopeFor(actor, { id: projectId, diagramId }, "suggestion.create");
+  const { name, type, content } = found(await findDiagram(scope));
+  const operations = checkedOperations(content, changes);
+  return insertSuggestion(scope, { messageId, diagramId, name, type, summary: changes.summary, operations });
+}
+
+/** @param {Actor} actor @param {{ id: string, suggestionId: string }} ref */
+export async function getSuggestion(actor, { id: projectId, suggestionId }) {
+  await authorizeProject(actor, projectId, "project.view");
+  const valid = z.uuid().safeParse(suggestionId).success;
+  const suggestion = valid ? await findSuggestion({ projectId, userId: actor.userId }, suggestionId) : null;
+  if (!suggestion) throw new DomainError("SUGGESTION_NOT_FOUND");
+  return suggestion;
+}
+
+/**
+ * Aceita, inteira ou em parte, ou recusa. O servidor refaz o plano sobre o
+ * diagrama atual e guarda a versão anterior.
+ * @param {Actor} actor @param {{ id: string, suggestionId: string }} ref @param {unknown} input
+ */
+export async function decideSuggestion(actor, ref, input) {
+  await authorizeProject(actor, ref.id, "suggestion.review");
+  const choice = decisionSchema.parse(input);
+  const suggestion = await getSuggestion(actor, ref);
+  if (suggestion.status !== "PENDING") throw new DomainError("SUGGESTION_DECIDED");
+  const scope = { projectId: ref.id, userId: actor.userId };
+  if (choice.decision === "reject") {
+    await rejectSuggestionRow(scope, suggestion.id);
+    return { status: /** @type {const} */ ("REJECTED") };
+  }
+  const accepted = choice.items && new Set(choice.items);
+  /** @param {{ items: unknown[] }} plan */
+  const decisionFor = ({ items }) => {
+    if (items.length === 0) throw new DomainError("INVALID_INPUT");
+    const all = items.length === itemsOf(suggestion.operations).length;
+    return { suggestionId: suggestion.id, status: /** @type {"ACCEPTED" | "PARTIAL"} */ (all ? "ACCEPTED" : "PARTIAL") };
+  };
+
+  if (suggestion.diagramId === null) {
+    const type = createDiagramSchema.shape.type.parse(suggestion.type);
+    const plan = planProposal(emptyDiagram(type), suggestion.operations, accepted);
+    const decision = decisionFor(plan);
+    const diagram = await insertDiagram(ref.id, actor.userId, { name: suggestion.name, type, content: plan.diagram }, decision);
+    return { status: decision.status, diagramId: diagram.id };
+  }
+  const { diagramId } = suggestion;
+  const current = found(await findDiagram({ ...scope, diagramId }));
+  if (choice.revision !== current.revision) throw new DomainError("DIAGRAM_CONFLICT");
+  const plan = planProposal(current.content, suggestion.operations, accepted);
+  const decision = decisionFor(plan);
+  const saved = await replaceContent(
+    { ...scope, diagramId },
+    {
+      revision: current.revision,
+      content: plan.diagram,
+      snapshot: { reason: "PROPOSAL", content: current.content },
+      event: "diagram.proposal",
+      decision,
+    },
+  );
+  if (!saved) throw new DomainError("DIAGRAM_CONFLICT");
+  return { status: decision.status, diagramId, revision: current.revision + 1, operations: plan.operations };
 }
