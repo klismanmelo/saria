@@ -34,6 +34,18 @@ Sem chave, tudo funciona menos o chat. Para ligar, crie uma chave em <https://pl
 
 Para medir a qualidade e o custo com 30 pedidos reais, rode `npm run ai:eval`, que mostra a estimativa sem gastar, e depois `npm run ai:eval -- --run`. O relatório fica em `avaliacao-ia/`, fora do git.
 
+### Usar pelo Claude da sua assinatura
+
+Funciona sem crédito de API: a conversa acontece no Claude, que lê os projetos e envia propostas para revisar na SArIA. O chat dentro da SArIA continua dependendo de `ANTHROPIC_API_KEY`.
+
+1. Com a SArIA aberta, vá ao menu da sua conta, escolha **Conectar ao Claude** e crie uma chave.
+2. Em outra janela do Terminal, nesta pasta, rode `npm run claude:install` e cole a chave.
+3. Feche o app do Claude por completo e abra de novo.
+
+O instalador guarda uma cópia da configuração anterior em `claude_desktop_config.json.antes-da-saria`. A chave fica nesse arquivo de configuração, no seu computador, e pode ser revogada na mesma página. A SArIA precisa estar aberta enquanto o Claude a usa.
+
+No Claude Code, a página mostra o comando pronto. O claude.ai no navegador só alcança servidores públicos, então depende da hospedagem (Fase 7).
+
 ## Comandos
 
 | Comando | O que faz |
@@ -43,6 +55,7 @@ Para medir a qualidade e o custo com 30 pedidos reais, rode `npm run ai:eval`, q
 | `npm run check` | Lint, verificação de tipos e testes de unidade e integração |
 | `npm run test:e2e` | Testes no navegador, contra a versão compilada |
 | `npm run ai:eval` | Avalia a IA com pedidos reais. Só cobra com `-- --run` |
+| `npm run claude:install` | Conecta o app do Claude deste computador à SArIA |
 | `npm run db:migrate` | Cria uma migração depois de mudar `prisma/schema.prisma` |
 | `npm run db:deploy` | Aplica as migrações pendentes |
 
@@ -82,6 +95,10 @@ A IA nunca grava no banco. Ela lê e propõe por ferramentas, o servidor valida 
 | --- | --- |
 | `src/features/ai/prompt.js` | Instruções, ferramentas e o que é enviado ao modelo |
 | `src/features/ai/service.js` | Conversa, correção de propostas inválidas, limites e custo |
+| `src/features/ai/mcp-server.js` | Ferramentas que o Claude de cada pessoa enxerga por MCP |
+| `src/features/ai/mcp-service.js` | Execução dessas ferramentas, atrás de `POST /api/mcp` |
+| `src/features/access-keys` | Chaves de acesso e a página Conectar ao Claude |
+| `scripts/claude-bridge.js` | Programa que o app do Claude abre e que repassa os pedidos à SArIA |
 | `src/services/ai` | Único lugar que conhece o SDK, os preços e os limites de uma resposta |
 | `src/domain/diagrams/proposal.js` | Formato da proposta e a conversão para operações |
 | `src/features/diagrams/plan.js` | Lugar de cada elemento novo. A prévia e o servidor usam o mesmo cálculo |

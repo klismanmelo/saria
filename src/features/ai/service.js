@@ -325,7 +325,7 @@ async function converse({ history, turns, scope, actor, messageId, cancel, emit 
 }
 
 /** Erro previsto, em termos que o modelo consegue corrigir. O resto segue adiante. @param {unknown} error */
-function explain(error) {
+export function explain(error) {
   if (error instanceof ZodError) {
     return JSON.stringify({ erro: "formato inválido", campos: error.issues.slice(0, 10).map(({ path, message }) => `${path.join(".")}: ${message}`) });
   }

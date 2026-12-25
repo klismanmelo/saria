@@ -21,6 +21,7 @@ model User {
 
   sessions      Session[]
   accounts      Account[]
+  accessKeys    AccessKey[]
   memberships   ProjectMember[]
   activities    ActivityEvent[]
   versions      DiagramVersion[]
@@ -271,6 +272,13 @@ enum SuggestionStatus {
   REJECTED
 }
 
+enum SuggestionOrigin {
+  /// Conversa dentro da SArIA.
+  CHAT
+  /// Claude da própria pessoa, conectado por MCP.
+  MCP
+}
+
 /// Alteração proposta, que só vale depois de aceita.
 model Suggestion {
   id         String           @id @default(uuid(7)) @db.Uuid
@@ -284,6 +292,7 @@ model Suggestion {
   summary    String
   operations Json
   status     SuggestionStatus @default(PENDING)
+  origin     SuggestionOrigin @default(CHAT)
   createdAt  DateTime         @default(now())
   decidedAt  DateTime?
 
@@ -322,4 +331,20 @@ model AiUsage {
   @@index([userId, createdAt])
   @@index([messageId])
   @@map("ai_usage")
+}
+
+/// Permite que o Claude da pessoa leia os projetos dela e envie propostas.
+model AccessKey {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @db.Uuid
+  name       String
+  /// SHA-256 da chave. A chave em si não é guardada.
+  hash       String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("access_key")
 }

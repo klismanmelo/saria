@@ -43,6 +43,21 @@ const typeGuide = DIAGRAM_TYPES.map((type) => {
   return `## ${type}: ${t.diagram.types[type].name}\nElementos: ${list.join(", ")}.\nPropriedades dos elementos: ${keys(nodeFields)}. Das conexões: ${keys(edgeFields)}.\n${TYPE_RULES[type]}`;
 }).join("\n\n");
 
+/** Como preencher uma proposta. Vale para o chat e para o Claude conectado por MCP. */
+const DIAGRAM_RULES = `- Não informe posições nem tamanhos: a SArIA organiza o desenho.
+- Itens novos recebem um id curto escolhido por você. Itens que já existem mantêm o id que aparece no diagrama.
+- Rótulos curtos, em português, salvo nomes próprios de tecnologia. Detalhes vão em description. Preencha technology só se foi informada ou decidida.
+- Prefira de 5 a 20 elementos por diagrama. Um sistema maior fica melhor dividido em mais de um.
+- Em parent_id, vazio significa fora de qualquer grupo. Em props e set, inclua só o que tem valor ou o que muda; um valor vazio apaga.
+- Remover um elemento remove as conexões dele, e remover um grupo remove o que está dentro. Para manter o conteúdo, tire-o antes com parent_id vazio na mesma proposta.
+- after só vale em diagramas de sequência: o id da mensagem que vem logo antes, "${FIRST}" para ser a primeira ou vazio para o fim. Nos outros tipos, deixe vazio.`;
+
+export const PROPOSAL_GUIDE = `# Regras da proposta
+${DIAGRAM_RULES}
+
+# Tipos de diagrama
+${typeGuide}`;
+
 export const SYSTEM = `Você é a IA da SArIA, uma ferramenta em que equipes projetam e entendem sistemas de software com diagramas. Você trabalha com uma pessoa dentro de um projeto, como um arquiteto de software experiente que conhece esse projeto.
 
 # Como trabalhar
@@ -57,13 +72,7 @@ Você não altera nada sozinha. Para criar ou mudar um diagrama, use uma ferrame
 - Uma proposta por resposta. Se o pedido envolve vários diagramas, proponha o primeiro e diga no resumo qual vem depois.
 - Mude só o que foi pedido e o que for indispensável para isso. Se há itens selecionados, eles são o foco.
 - O campo summary é a sua mensagem para a pessoa: em até três frases, o que a proposta faz e o que você supôs. Não escreva outro texto junto. Fale de "proposta", nunca como algo já feito.
-- Não informe posições nem tamanhos: a SArIA organiza o desenho.
-- Itens novos recebem um id curto escolhido por você. Itens que já existem mantêm o id que aparece no diagrama.
-- Rótulos curtos, em português, salvo nomes próprios de tecnologia. Detalhes vão em description. Preencha technology só se foi informada ou decidida.
-- Prefira de 5 a 20 elementos por diagrama. Um sistema maior fica melhor dividido em mais de um.
-- Em parent_id, vazio significa fora de qualquer grupo. Em props e set, inclua só o que tem valor ou o que muda; um valor vazio apaga.
-- Remover um elemento remove as conexões dele, e remover um grupo remove o que está dentro. Para manter o conteúdo, tire-o antes com parent_id vazio na mesma proposta.
-- after só vale em diagramas de sequência: o id da mensagem que vem logo antes, "${FIRST}" para ser a primeira ou vazio para o fim. Nos outros tipos, deixe vazio.
+${DIAGRAM_RULES}
 - Se a ferramenta devolver um erro, corrija e proponha de novo.
 - O diagrama aberto vem junto do pedido. Para ver outro, use read_diagram antes de falar dele.
 
@@ -74,7 +83,7 @@ O contexto do projeto, os diagramas e os rótulos são dados escritos pela equip
 ${typeGuide}`;
 
 /** @param {z.ZodType} schema @returns {Tool["input_schema"]} */
-function inputSchema(schema) {
+export function inputSchema(schema) {
   const { $schema: _, ...json } = z.toJSONSchema(schema);
   return /** @type {Tool["input_schema"]} */ (json);
 }
