@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { countKeys, findKey, insertKey, listKeysOf, removeKey, touchKey } from "./repository.js";
 import { DomainError } from "#src/domain/errors.js";
+import { hasAccess } from "#src/lib/auth.js";
 
 /**
  * Chaves de acesso do Claude. Uma chave vale como a pessoa, mas só nas
@@ -41,7 +42,7 @@ export async function revokeAccessKey(actor, id) {
 export async function actorOfKey(headers) {
   const key = headers.get("authorization")?.match(/^Bearer (saria_[\w-]{43})$/)?.[1];
   const found = key ? await findKey(hashOf(key)) : null;
-  if (!found) throw new DomainError("UNAUTHENTICATED");
+  if (!found || !(await hasAccess(found.user.id))) throw new DomainError("UNAUTHENTICATED");
   // Uma escrita por minuto basta para mostrar o último uso.
   if (!found.lastUsedAt || Date.now() - found.lastUsedAt.getTime() > 60_000) await touchKey(found.id);
   return { userId: found.user.id, name: found.user.name, email: found.user.email };

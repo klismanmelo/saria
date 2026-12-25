@@ -223,7 +223,7 @@ describe("app do Claude neste computador", () => {
     expect(await client.callTool({ name: "list_projects", arguments: {} })).toMatchObject({ content: [{ text: expect.stringContaining("Loja") }] });
     expect(await client.callTool({ name: "propose_new_diagram", arguments: flow() })).toMatchObject({ content: [{ text: expect.stringContaining("/propostas/") }] });
     await db().accessKey.deleteMany();
-    expect(await client.callTool({ name: "list_projects", arguments: {} })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("revogada") }] });
+    expect(await client.callTool({ name: "list_projects", arguments: {} })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("recusou a chave") }] });
     await client.close();
   });
 
