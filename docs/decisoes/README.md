@@ -116,7 +116,7 @@ O PDF vem de fora, então é lido em um processo filho sem variáveis de ambient
 
 ## 24. Arquivo original no PostgreSQL
 
-Fica em uma tabela separada, com até 10 MB por arquivo e 50 documentos por projeto. O backup é um só, excluir o projeto apaga tudo e não há serviço de arquivos para configurar. Se o volume crescer, só `repository.js` muda.
+Fica em uma tabela separada, com até 4 MB por arquivo e 50 documentos por projeto. O backup é um só, excluir o projeto apaga tudo e não há serviço de arquivos para configurar. Se o volume crescer, só `repository.js` muda.
 
 ## 25. Busca textual em português, sem embeddings
 
@@ -125,3 +125,9 @@ Um trecho serve se tiver qualquer palavra do pedido, e os que cobrem mais palavr
 ## 26. Citações conferidas pelo servidor
 
 A IA cita com uma referência curta, e o servidor só transforma em link as que existem no projeto. Isso garante que o trecho existe, não que ele sustenta a afirmação: por isso o link abre o trecho original. As referências são resolvidas ao abrir a conversa, então um documento excluído aparece como fonte indisponível.
+
+## 27. Publicação na Vercel, com PostgreSQL no Neon
+
+Só a `main` é publicada: as outras branches usariam o mesmo banco. As migrações rodam antes do build, então cada uma precisa funcionar também com a versão anterior do código, que segue no ar até o build terminar. Funções e banco ficam em São Paulo.
+
+A Vercel recusa pedidos acima de 4,5 MB, por isso cada documento tem até 4 MB. Para aceitar arquivos maiores, o navegador teria que enviá-los direto a um serviço de arquivos. A fila de um PDF por vez vale em cada instância do servidor, e não no conjunto.

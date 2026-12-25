@@ -1,5 +1,6 @@
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
+import { after } from "next/server";
 import { db } from "#src/lib/db.js";
 import { env } from "#src/lib/env.js";
 import { sendEmail } from "#src/services/email/mailer.js";
@@ -9,11 +10,12 @@ export const PASSWORD_MIN = 10;
 
 /**
  * O envio não segura a resposta: além de ser mais rápido, o tempo de resposta
- * não revela se o e-mail existe.
+ * não revela se o e-mail existe. `after` mantém o servidor ativo até o fim, o
+ * que a Vercel não faz com uma promessa solta.
  * @param {import("#src/services/email/mailer.js").Email} email
  */
 function deliver(email) {
-  sendEmail(email).catch((error) => console.error("[email] falha no envio", error));
+  after(sendEmail(email).catch((error) => console.error("[email] falha no envio", error)));
 }
 
 function createAuth() {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export const DOCUMENT_BYTES_MAX = 10 * 1024 * 1024;
+/** A Vercel recusa pedidos e respostas acima de 4,5 MB. */
+export const DOCUMENT_BYTES_MAX = 4 * 1024 * 1024;
 export const DOCUMENTS_MAX = 50;
 /** Cerca de 400 páginas cheias. */
 export const DOCUMENT_TEXT_MAX = 1_000_000;

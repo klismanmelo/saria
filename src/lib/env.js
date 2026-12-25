@@ -25,7 +25,9 @@ const schema = z
 
 /** @param {Record<string, string | undefined>} source */
 export function parseEnv(source) {
-  const result = schema.safeParse(source);
+  // A Vercel informa o domínio de produção do projeto.
+  const domain = source.VERCEL_PROJECT_PRODUCTION_URL;
+  const result = schema.safeParse({ ...source, APP_URL: source.APP_URL || (domain && `https://${domain}`) });
   if (result.success) return result.data;
   // Mostra quais variáveis estão erradas, nunca os valores.
   const problems = result.error.issues.map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`);

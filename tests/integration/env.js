@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { testDatabaseUrl } from "./test-database.js";
 
 Object.assign(process.env, {
@@ -13,3 +14,6 @@ Object.assign(process.env, {
   AI_LIMIT_USER_USD: "5",
   AI_LIMIT_PROJECT_USD: "20",
 });
+
+// `after` só existe dentro de um pedido do Next.js.
+vi.mock("next/server", () => ({ after: (/** @type {unknown} */ task) => (typeof task === "function" ? task() : task) }));
