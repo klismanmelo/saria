@@ -1,6 +1,10 @@
 /** @type {import("next").NextConfig} */
 const config = {
   poweredByHeader: false,
+  // Lidos por um processo separado, que o rastreamento do build não enxerga.
+  outputFileTracingIncludes: {
+    "/api/projects/*/documents/**": ["src/services/document-processing/read-pdf.js", "node_modules/unpdf/**", "package.json"],
+  },
   async headers() {
     return [
       {

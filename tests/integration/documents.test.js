@@ -18,7 +18,9 @@ import { APP_URL, request, resetDatabase, signedInUser } from "./helpers.js";
 
 /** Tarefas que rodariam depois da resposta. @type {Promise<unknown>[]} */
 const jobs = [];
-vi.mock("next/server", () => ({ after: (/** @type {() => Promise<unknown>} */ task) => jobs.push(task()) }));
+vi.mock("next/server", () => ({
+  after: (/** @type {Promise<unknown> | (() => Promise<unknown>)} */ task) => jobs.push(typeof task === "function" ? task() : task),
+}));
 
 /** @typedef {Awaited<ReturnType<typeof signedInUser>>} User */
 /** @type {User} */ let ana;

@@ -72,6 +72,12 @@ describe("configuração", () => {
     expect(parseEnv(valid)).toMatchObject({ APP_URL: "http://localhost:3000", AUTH_RATE_LIMIT: true });
   });
 
+  test("na Vercel, usa o domínio de produção se APP_URL não foi definida", () => {
+    const vercel = { ...valid, VERCEL_PROJECT_PRODUCTION_URL: "saria.vercel.app" };
+    expect(parseEnv({ ...vercel, APP_URL: undefined }).APP_URL).toBe("https://saria.vercel.app");
+    expect(parseEnv(vercel).APP_URL).toBe("http://localhost:3000");
+  });
+
   test("aponta a variável sem mostrar o valor", () => {
     expect(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: "segredo-curto" })).toThrow(/BETTER_AUTH_SECRET/);
     expect(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: "segredo-curto" })).not.toThrow(/segredo-curto/);

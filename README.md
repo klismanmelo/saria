@@ -119,4 +119,15 @@ Os testes da IA usam um servidor local no lugar da API (`tests/support/fake-anth
 
 ## Colocar em produção
 
-A hospedagem é assunto da Fase 7. Até lá, vale saber que a aplicação exige um SMTP real em `SMTP_URL`, `APP_URL` com o endereço público em HTTPS e `AUTH_RATE_LIMIT=true`. O limite de tentativas usa o IP em `x-forwarded-for`, então o proxy precisa sobrescrever esse cabeçalho.
+A SArIA é publicada na Vercel, com o PostgreSQL no Neon. Cada mudança na `main` aplica as migrações e publica a nova versão. As outras branches não são publicadas.
+
+| Variável na Vercel | Valor |
+| --- | --- |
+| `DATABASE_URL` e `DATABASE_URL_UNPOOLED` | Criadas pela integração do Neon |
+| `BETTER_AUTH_SECRET` | Gere com `openssl rand -base64 32`. Não reaproveite o do seu computador |
+| `SMTP_URL` | Servidor de e-mail, como `smtps://usuario:senha@servidor:465`. Caracteres especiais do usuário e da senha vão codificados: `@` vira `%40` |
+| `EMAIL_FROM` | Remetente, como `SArIA <endereco@exemplo.com>` |
+| `ANTHROPIC_API_KEY` | Opcional. Liga o chat |
+| `APP_URL` | Só com domínio próprio. Sem ela, vale o endereço de produção da Vercel |
+
+Em outro servidor, `APP_URL` é obrigatória e o proxy precisa sobrescrever o cabeçalho `x-forwarded-for`, usado no limite de tentativas.
