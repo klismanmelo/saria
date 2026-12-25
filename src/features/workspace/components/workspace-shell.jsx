@@ -11,7 +11,7 @@ import { Wordmark } from "#src/components/ui/wordmark.jsx";
 import { SIDEBAR_COOKIE, savePreference } from "#src/lib/preferences.js";
 import { t } from "#src/messages/pt-br.js";
 
-export function WorkspaceShell({ projects, user, theme, initialOpen, children }) {
+export function WorkspaceShell({ projects, diagrams, user, theme, initialOpen, children }) {
   const [open, setOpen] = useState(initialOpen);
   const [drawer, setDrawer] = useState(false);
   const searchRef = useRef(/** @type {HTMLInputElement | null} */ (null));
@@ -52,14 +52,14 @@ export function WorkspaceShell({ projects, user, theme, initialOpen, children })
     }
   }, []);
 
-  const sidebar = { projects, user, theme, searchRef: attachSearch };
+  const sidebar = { projects, diagrams, user, theme, searchRef: attachSearch };
 
   return (
     <div className="flex h-dvh flex-col">
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-accent focus:p-3 focus:text-on-accent">
         {t.workspace.skip}
       </a>
-      <header className="flex h-13 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
+      <header className="hide-in-focus flex h-13 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
         <Tooltip label={open ? t.workspace.closeSidebar : t.workspace.openSidebar} shortcut="Ctrl B">
           <Button
             variant="ghost"
@@ -78,8 +78,8 @@ export function WorkspaceShell({ projects, user, theme, initialOpen, children })
         <Link href="/projetos" className="rounded-control"><Wordmark /></Link>
       </header>
       <div className="flex min-h-0 flex-1">
-        {open && <div className="w-64 shrink-0 border-r border-line bg-panel max-md:hidden"><SidebarContent {...sidebar} /></div>}
-        <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto px-5 py-8 outline-none sm:px-10">{children}</main>
+        {open && <div className="hide-in-focus w-64 shrink-0 border-r border-line bg-panel max-md:hidden"><SidebarContent {...sidebar} /></div>}
+        <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto px-5 py-8 outline-none sm:px-10 has-[[data-full-bleed]]:overflow-hidden has-[[data-full-bleed]]:p-0">{children}</main>
       </div>
       <Dialog.Root open={drawer} onOpenChange={setDrawer}>
         <Dialog.Portal>

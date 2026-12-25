@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useProjectAction } from "./use-project-action.js";
+import { useApiAction } from "#src/lib/use-api-action.js";
 import { Button } from "#src/components/ui/button.jsx";
 import { Dialog } from "#src/components/ui/dialog.jsx";
 import { Field } from "#src/components/ui/field.jsx";
@@ -10,7 +10,7 @@ import { t } from "#src/messages/pt-br.js";
 
 export function CreateProject() {
   const [open, setOpen] = useState(false);
-  const { run, pending, fieldErrors } = useProjectAction();
+  const { run, pending, fieldErrors } = useApiAction();
 
   async function onSubmit(event) {
     event.preventDefault();

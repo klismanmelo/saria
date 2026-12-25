@@ -12,7 +12,7 @@ export const DIAGRAM_TYPES = /** @type {const} */ ([
 ]);
 
 /** @typedef {(typeof DIAGRAM_TYPES)[number]} DiagramType */
-/** @typedef {"rect" | "pill" | "diamond" | "slanted" | "cylinder" | "queue" | "person" | "dashed" | "group" | "topic" | "participant"} Shape */
+/** @typedef {"rect" | "window" | "server" | "hexagon" | "pill" | "diamond" | "slanted" | "cylinder" | "queue" | "person" | "dashed" | "group" | "topic" | "participant"} Shape */
 /** @typedef {{ key: string, input: "text" | "multiline" | "select", options?: readonly string[] }} PropField */
 /**
  * @typedef {object} KindDefinition
@@ -60,7 +60,7 @@ export const TYPES = {
   architecture: {
     kinds: {
       "arch.service": { shape: "rect", size: box, caption: true },
-      "arch.client": { shape: "rect", size: box, caption: true },
+      "arch.client": { shape: "window", size: box, caption: true },
       "arch.database": { shape: "cylinder", size: { width: 170, height: 96 }, caption: true },
       "arch.queue": { shape: "queue", size: { width: 190, height: 72 }, caption: true },
       "arch.external": { shape: "dashed", size: box, caption: true },
@@ -73,8 +73,8 @@ export const TYPES = {
   },
   infrastructure: {
     kinds: {
-      "infra.server": { shape: "rect", size: box, caption: true },
-      "infra.container": { shape: "rect", size: box, caption: true },
+      "infra.server": { shape: "server", size: box, caption: true },
+      "infra.container": { shape: "hexagon", size: box, caption: true },
       "infra.balancer": { shape: "slanted", size: box, caption: true },
       "infra.firewall": { shape: "dashed", size: box, caption: true },
       "infra.database": { shape: "cylinder", size: { width: 170, height: 96 }, caption: true },

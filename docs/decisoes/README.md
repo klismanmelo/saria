@@ -35,3 +35,35 @@ O `eslint-config-next` traz plugins que ainda não declaram suporte ao ESLint 10
 ## 8. Formulários com `method="post"`
 
 O envio normal é feito por JavaScript. Se a pessoa enviar antes de ele carregar, o navegador faria um GET e colocaria a senha no endereço da página. Com `post`, isso não acontece.
+
+## 9. O diagrama é um modelo, alterado por operações
+
+`applyOperations` devolve o novo diagrama e as operações que o desfazem. Ou a lista inteira vale, ou nada muda. O servidor não aceita um diagrama pronto para gravar: recebe as operações, refaz a mudança sobre o que está guardado e valida o resultado. A IA da Fase 3 usará o mesmo caminho.
+
+O campo `behavior`, previsto no planejamento para a simulação, entra só na Fase 5, com uma nova `schemaVersion`.
+
+## 10. Gravação com revisão e tentativa identificada
+
+Cada gravação informa a revisão lida. Se ela mudou, a resposta é 409 e a pessoa escolhe entre recarregar e guardar a própria versão como cópia. Cada tentativa leva um `saveId`: se a resposta se perder na rede, repetir não aplica a mudança duas vezes.
+
+Uma versão automática é guardada no máximo a cada 10 minutos de edição, e ficam as 50 mais recentes. As salvas pela pessoa não são apagadas.
+
+## 11. React Flow só desenha e captura gestos
+
+Ele não guarda o estado. O editor converte o modelo para os elementos dele e reaproveita o que não mudou. As conexões escolhem o lado de saída pela posição dos nós, então não há ponto de conexão para manter.
+
+Medição em 25/12/2026, na versão compilada, em Chrome sem placa de vídeo: com 300 nós e 390 conexões, arrastar, mover a tela e aproximar ficaram em 60 quadros por segundo (95% dos quadros em até 17 ms). Com 1000 nós, que é o limite, 95% dos quadros ficaram em até 33 ms ao arrastar e 50 ms ao mover a tela.
+
+## 12. SVG próprio na exportação
+
+O arquivo sai do modelo, só com formas e texto, e abre em ferramentas de desenho. A tela usa as mesmas funções de forma e rota. A fonte vai embutida para o PNG e o SVG ficarem iguais em qualquer computador.
+
+## 13. Edição simultânea com Yjs é viável
+
+Protótipo descartável com Yjs 13.6: em 400 rodadas, duas cópias receberam 10 operações cada, sem se falar, e depois se juntaram. As 400 terminaram iguais nos dois lados. Em 122, a junção deixou uma conexão ou um grupo apontando para algo que o outro lado apagou. Um reparo igual para todos (soltar o nó do grupo que sumiu e remover a conexão sem ponta) tornou as 400 válidas.
+
+Para a Fase 6: as operações servem como estão, mas toda junção precisa passar por esse reparo. O protótipo cobriu diagramas de arquitetura. No mapa mental, falta decidir o que fazer quando os dois lados dão origens diferentes ao mesmo tópico.
+
+## 14. Na sequência, a ordem define a posição
+
+As mensagens guardam um número de ordem. Mover uma mensagem usa um valor entre as vizinhas, então só ela muda, o que evita conflito na edição simultânea.

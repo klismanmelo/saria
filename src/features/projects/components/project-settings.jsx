@@ -3,7 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useProjectAction } from "./use-project-action.js";
+import { useApiAction } from "#src/lib/use-api-action.js";
 import { Button } from "#src/components/ui/button.jsx";
 import { Dialog } from "#src/components/ui/dialog.jsx";
 import { Field } from "#src/components/ui/field.jsx";
@@ -22,7 +22,7 @@ function Section({ title, body, children }) {
 }
 
 function General({ project }) {
-  const { run, pending, fieldErrors } = useProjectAction();
+  const { run, pending, fieldErrors } = useApiAction();
   function onSubmit(event) {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget));
@@ -38,7 +38,7 @@ function General({ project }) {
 }
 
 function Archive({ project }) {
-  const { run, pending } = useProjectAction();
+  const { run, pending } = useApiAction();
   const archived = Boolean(project.archivedAt);
   const toggle = () =>
     run(`/api/projects/${project.id}`, {
@@ -56,7 +56,7 @@ function Archive({ project }) {
 function Delete({ project }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const { run, pending } = useProjectAction();
+  const { run, pending } = useApiAction();
   function onSubmit(event) {
     event.preventDefault();
     run(`/api/projects/${project.id}`, {

@@ -1,5 +1,7 @@
 @import "@fontsource-variable/archivo/wdth.css";
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
+@import "@xyflow/react/base.css";
 
 /*
  * Tokens da SArIA. Os componentes usam só estes nomes, nunca cores diretas.
@@ -94,3 +96,28 @@
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* React Flow com as cores da SArIA. */
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-color: var(--line);
+  --xy-connectionline-stroke: var(--accent-ink);
+  --xy-connectionline-stroke-width: 2;
+  --xy-selection-background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  --xy-selection-border: 1px solid var(--accent-ink);
+  --xy-minimap-background-color: var(--panel);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--canvas) 65%, transparent);
+  --xy-minimap-node-background-color: var(--control);
+  --xy-attribution-background-color: transparent;
+  --xy-resize-background-color: var(--accent);
+}
+.react-flow__attribution a { color: var(--ink-soft); }
+.react-flow__node:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 6px; }
+.react-flow__edge:focus-visible { outline: none; }
+.react-flow__edge:focus-visible .edge-line { stroke: var(--accent-ink); stroke-width: 3; }
+.react-flow__handle { opacity: 0; transition: opacity 120ms; }
+.react-flow__node:is(:hover, .selected, :focus-within) .react-flow__handle,
+.react-flow__handle:is(.connectingfrom, .connectingto) { opacity: 1; }
+
+/* "Só o desenho": esconde tudo o que não é a área de desenho. */
+[data-canvas-only] .hide-in-focus { display: none; }

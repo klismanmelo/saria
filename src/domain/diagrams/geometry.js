@@ -101,6 +101,12 @@ export function shapePath(shape, w, h) {
       return { outline: rounded(w, h, 4), dashed: true };
     case "group":
       return { outline: rounded(w, h, 6), dashed: true };
+    case "window":
+      return { outline: rounded(w, h, 4), detail: `M0 14H${w}M8 7H9M14 7H15M20 7H21` };
+    case "server":
+      return { outline: rounded(w, h, 4), detail: `M12 0V${h}` };
+    case "hexagon":
+      return { outline: `M14 0H${w - 14}L${w} ${h / 2}L${w - 14} ${h}H14L0 ${h / 2}Z` };
     case "cylinder": {
       const r = Math.min(12, h / 5);
       return {
@@ -132,7 +138,9 @@ export function shapePath(shape, w, h) {
 /** Área do texto dentro da forma. @param {Shape} shape @param {number} w @param {number} h @returns {Rect} */
 export function textArea(shape, w, h) {
   if (shape === "diamond") return { x: w * 0.2, y: h * 0.2, width: w * 0.6, height: h * 0.6 };
-  if (shape === "slanted") return { x: 20, y: 6, width: w - 40, height: h - 12 };
+  if (shape === "window") return { x: 10, y: 16, width: w - 20, height: h - 20 };
+  if (shape === "server") return { x: 20, y: 6, width: w - 28, height: h - 12 };
+  if (shape === "slanted" || shape === "hexagon") return { x: 20, y: 6, width: w - 40, height: h - 12 };
   if (shape === "cylinder") return { x: 10, y: Math.min(24, h * 0.4), width: w - 20, height: h - Math.min(24, h * 0.4) - 8 };
   if (shape === "queue") return { x: 14, y: 6, width: w - 44, height: h - 12 };
   if (shape === "person") return { x: 10, y: Math.min(32, h * 0.36), width: w - 20, height: h - Math.min(32, h * 0.36) - 4 };

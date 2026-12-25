@@ -53,7 +53,7 @@ function layered(diagram) {
   const arrange = (level) => {
     const children = diagram.nodes.filter((node) => node.parentId === level);
     const graph = new dagre.graphlib.Graph({ multigraph: true });
-    graph.setGraph({ rankdir, nodesep: 50, ranksep: 70, edgesep: 20 });
+    graph.setGraph({ rankdir, nodesep: diagram.type === "flowchart" ? 90 : 50, ranksep: 70, edgesep: 20 });
     graph.setDefaultEdgeLabel(() => ({}));
     for (const node of children) {
       const hasChildren = diagram.nodes.some((other) => other.parentId === node.id);
