@@ -42,7 +42,8 @@ export function ToastProvider({ children }) {
         ))}
         <Primitive.Viewport
           label="Avisos ({hotkey})"
-          className="fixed right-4 bottom-4 z-50 grid w-[min(22rem,calc(100vw-2rem))] gap-2"
+          // Ao centro, para não cobrir o chat nem os botões da revisão.
+          className="fixed left-1/2 z-50 grid -translate-x-1/2 max-md:top-16 md:bottom-4 w-[min(22rem,calc(100vw-2rem))] gap-2"
         />
       </Primitive.Provider>
     </ToastContext>

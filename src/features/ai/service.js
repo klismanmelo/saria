@@ -32,6 +32,8 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Saída reservada por chamada, acima do uso comum. O valor real entra no fim. */
 const RESERVED_OUTPUT = 8000;
 
+export { aiConfigured };
+
 /** @param {Actor} actor @param {string} projectId */
 async function scopeFor(actor, projectId) {
   await authorizeProject(actor, projectId, "ai.use");
@@ -227,7 +229,7 @@ export function openingTurn({ state, statuses, context, diagrams, open, request 
         ...(state.pending ?? []).map(({ toolUseId, suggestionId, content }) => ({
           type: /** @type {const} */ ("tool_result"),
           tool_use_id: toolUseId,
-          content: content ?? OUTCOMES[statuses.get(suggestionId ?? "") ?? "REJECTED"],
+          content: content ?? (OUTCOMES[statuses.get(suggestionId ?? "") ?? ""] ?? "O diagrama desta proposta foi excluído."),
         })),
         ...(parts.length ? [{ type: /** @type {const} */ ("text"), text: parts.join("\n") }] : []),
         { type: "text", text: request.text },
@@ -256,7 +258,7 @@ async function converse({ history, turns, scope, actor, messageId, cancel, emit 
   let retried = false;
   emit({ type: "activity", value: "thinking" });
   for (let step = 0; step < REPLY.maxSteps; step++) {
-    const { content, stopReason, tokens } = await meteredCall(scope, [...history, ...turns], {
+    const { content, stopReason, tokens } = await meteredCall(scope, messageId, [...history, ...turns], {
       cancel,
       deadline,
       onText: (delta) => {
@@ -333,10 +335,10 @@ function explain(error) {
 
 /**
  * Uma chamada com o custo conferido antes e registrado depois.
- * @param {{ projectId: string, userId: string }} scope @param {Turn[]} messages
+ * @param {{ projectId: string, userId: string }} scope @param {string} messageId @param {Turn[]} messages
  * @param {Pick<Parameters<typeof generate>[0], "cancel" | "deadline" | "onText" | "onTool">} options
  */
-async function meteredCall(scope, messages, options) {
+async function meteredCall(scope, messageId, messages, options) {
   const { AI_MODEL: model, AI_LIMIT_USER_USD: user, AI_LIMIT_PROJECT_USD: project } = env();
   const estimate = {
     inputTokens: 0,
@@ -345,7 +347,7 @@ async function meteredCall(scope, messages, options) {
     outputTokens: RESERVED_OUTPUT,
   };
   const reserved = costOf(model, estimate);
-  const usageId = await reserveUsage(scope, { model, costMicros: reserved }, {
+  const usageId = await reserveUsage(scope, { messageId, model, costMicros: reserved }, {
     user: user * 1e6,
     project: project * 1e6,
     since: new Date(Date.now() - DAY),

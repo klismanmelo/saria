@@ -258,6 +258,7 @@ model ChatMessage {
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   suggestion   Suggestion?
+  usage        AiUsage[]
 
   @@index([conversationId, createdAt])
   @@map("chat_message")
@@ -301,6 +302,8 @@ model AiUsage {
   id               String   @id @default(uuid(7)) @db.Uuid
   projectId        String?  @db.Uuid
   userId           String?  @db.Uuid
+  /// Pedido que gerou a chamada. Um pedido pode ter várias.
+  messageId        String?  @db.Uuid
   model            String
   inputTokens      Int      @default(0)
   cacheReadTokens  Int      @default(0)
@@ -311,10 +314,12 @@ model AiUsage {
   estimated        Boolean  @default(true)
   createdAt        DateTime @default(now())
 
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  project Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  message ChatMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
 
   @@index([projectId, createdAt])
   @@index([userId, createdAt])
+  @@index([messageId])
   @@map("ai_usage")
 }

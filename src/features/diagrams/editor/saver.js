@@ -95,6 +95,10 @@ export function createSaver({ url, revision, onStatus }) {
       if (attempts > 0) schedule(0);
     },
     revision: () => revision,
+    /** O servidor gravou por outro caminho, com tudo daqui já enviado. @param {number} next */
+    advance(next) {
+      revision = next;
+    },
     /** Chamado ao sair da tela. */
     leave() {
       if (!dirty() || stopped) return;

@@ -112,10 +112,10 @@ export async function suggestionStatuses({ projectId }, ids) {
 /**
  * Registra a chamada pela estimativa antes de fazê-la, se couber nos limites. A
  * trava impede que pedidos simultâneos passem juntos pela mesma folga.
- * @param {Scope} scope @param {{ model: string, costMicros: number }} call
+ * @param {Scope} scope @param {{ messageId: string, model: string, costMicros: number }} call
  * @param {{ user: number, project: number, since: Date }} limits em milionésimos de dólar
  */
-export const reserveUsage = ({ projectId, userId }, call, limits) =>
+export const reserveUsage = ({ projectId, userId }, { messageId, ...call }, limits) =>
   db().$transaction(async (tx) => {
     for (const id of [projectId, userId]) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`;
     /** @param {{ projectId: string } | { userId: string }} where */
@@ -125,7 +125,7 @@ export const reserveUsage = ({ projectId, userId }, call, limits) =>
     };
     if ((await spent({ userId })) + call.costMicros > limits.user) throw new DomainError("AI_LIMIT_USER");
     if ((await spent({ projectId })) + call.costMicros > limits.project) throw new DomainError("AI_LIMIT_PROJECT");
-    return (await tx.aiUsage.create({ data: { ...call, projectId, userId }, select: { id: true } })).id;
+    return (await tx.aiUsage.create({ data: { ...call, projectId, userId, messageId }, select: { id: true } })).id;
   });
 
 /** Troca a estimativa pelo consumo real. @param {string} id @param {Partial<Usage> & { costMicros: number, estimated: boolean }} data */

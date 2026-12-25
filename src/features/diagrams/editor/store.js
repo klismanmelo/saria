@@ -19,6 +19,7 @@ import { DomainError } from "#src/domain/errors.js";
  * @property {Partial<Selection>} [select] seleção depois da mudança
  * @property {string} [edit] abre o rótulo deste item
  * @property {string} [merge] junta com o passo anterior de mesma chave, como ao digitar
+ * @property {boolean} [saved] o servidor já gravou estas operações
  */
 
 const HISTORY_LIMIT = 200;
@@ -39,20 +40,20 @@ export function createEditorStore({ diagram, onOperations, onProblem, now = Date
     future: [],
   }));
 
-  /** @param {Operation[]} operations */
-  function run(operations) {
+  /** @param {Operation[]} operations @param {boolean} [saved] */
+  function run(operations, saved = false) {
     const result = applyOperations(store.getState().diagram, operations);
-    onOperations(operations);
+    if (!saved) onOperations(operations);
     return result;
   }
 
   /** @param {Operation[]} operations @param {CommitOptions} [options] */
-  function commit(operations, { select, edit, merge } = {}) {
+  function commit(operations, { select, edit, merge, saved } = {}) {
     if (operations.length === 0) return false;
     const { past, selection, editing } = store.getState();
     let result;
     try {
-      result = run(operations);
+      result = run(operations, saved);
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
       onProblem(String(error.details?.problem));

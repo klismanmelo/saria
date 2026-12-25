@@ -45,8 +45,11 @@ export function createFlowElements(onResize) {
    * @param {import("./store.js").Selection} selection
    * @param {Overrides} overrides
    * @param {boolean} editable
+   * @param {ReadonlyMap<string, import("#src/domain/diagrams/proposal.js").Mark>} [marks]
    */
-  return (diagram, selection, overrides, editable) => {
+  return (diagram, selection, overrides, editable, marks) => {
+    /** @param {string} id */
+    const markLabel = (id) => (marks?.has(id) ? `, ${t.proposal.marks[marks.get(id) ?? ""]}` : "");
     const shown = preview(diagram, overrides);
     const { rects, routes, height: total } = sceneOf(shown);
     const depth = depths(shown);
@@ -69,7 +72,7 @@ export function createFlowElements(onResize) {
       const lifeline = total === null ? 0 : total - rect.y - rect.height;
       const isSelected = selected.has(node.id);
       const original = overrides.size ? diagram.nodes.find((other) => other.id === node.id) : node;
-      const key = [original, position.x, position.y, rect.width, rect.height, lifeline, isSelected, isSelected && resizable, depth.get(node.id), editable];
+      const key = [original, position.x, position.y, rect.width, rect.height, lifeline, isSelected, isSelected && resizable, depth.get(node.id), editable, marks?.get(node.id)];
       return reuse(node.id, key, () => {
         const definition = kindOf(shown.type, node.kind);
         const size = { width: rect.width, height: rect.height + lifeline };
@@ -86,15 +89,15 @@ export function createFlowElements(onResize) {
           // As conexões ficam entre os grupos e os demais nós.
           zIndex: definition?.container ? depth.get(node.id) : 200,
           style: { pointerEvents: "none" },
-          ariaLabel: `${name}: ${node.label || t.diagram.editor.untitled}${caption && caption !== name ? `, ${caption}` : ""}`,
-          data: { node, type: shown.type, height: rect.height, lifeline, resizable: isSelected && resizable, onResize },
+          ariaLabel: `${name}: ${node.label || t.diagram.editor.untitled}${caption && caption !== name ? `, ${caption}` : ""}${markLabel(node.id)}`,
+          data: { mark: marks?.get(node.id), node, type: shown.type, height: rect.height, lifeline, resizable: isSelected && resizable, onResize },
         };
       });
     });
     const labels = new Map(shown.nodes.map((node) => [node.id, node.label || t.diagram.kinds[node.kind]]));
     const edges = shown.edges.map((edge) => {
       const route = routes.get(edge.id) ?? { path: "M0 0", label: { x: 0, y: 0 } };
-      const ariaLabel = `${t.diagram.editor.connection}: ${labels.get(edge.source)} → ${labels.get(edge.target)}${edge.label ? `, ${edge.label}` : ""}`;
+      const ariaLabel = `${t.diagram.editor.connection}: ${labels.get(edge.source)} → ${labels.get(edge.target)}${edge.label ? `, ${edge.label}` : ""}${markLabel(edge.id)}`;
       return reuse(edge.id, [edge, route.path, selected.has(edge.id), ariaLabel], () => ({
         id: edge.id,
         type: "diagram",
@@ -103,7 +106,7 @@ export function createFlowElements(onResize) {
         selected: selected.has(edge.id),
         zIndex: 100,
         ariaLabel,
-        data: { edge, route, ordered: type.ordered, tree: type.tree },
+        data: { mark: marks?.get(edge.id), edge, route, ordered: type.ordered, tree: type.tree },
       }));
     });
     cache = next;

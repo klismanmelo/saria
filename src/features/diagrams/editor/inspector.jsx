@@ -28,7 +28,7 @@ export function Inspector({ actions }) {
   return (
     <aside
       aria-label={text.inspector}
-      className="hide-in-focus flex w-72 shrink-0 flex-col border-l border-line bg-panel max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:max-h-[50%] max-md:w-auto max-md:border-t max-md:border-l-0"
+      className="hide-in-focus flex w-72 shrink-0 flex-col border-l max-2xl:in-data-[chat=open]:hidden border-line bg-panel max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:max-h-[50%] max-md:w-auto max-md:border-t max-md:border-l-0"
     >
       <div className="flex min-h-12 items-center justify-between gap-2 border-b border-line py-1 pr-2 pl-4">
         <h2 className="truncate font-semibold">

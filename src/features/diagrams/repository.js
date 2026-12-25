@@ -71,6 +71,8 @@ export const insertDiagram = (projectId, userId, data, decision) =>
   db().$transaction(async (tx) => {
     if (decision) await decide(tx, { projectId, userId }, decision);
     const diagram = await tx.diagram.create({ data: { ...data, projectId }, select: summaryFields });
+    // A conversa que gerou a proposta passa a apontar para o diagrama.
+    if (decision) await tx.suggestion.update({ where: { id: decision.suggestionId }, data: { diagramId: diagram.id } });
     await tx.activityEvent.create({
       data: { projectId, actorId: userId, type: "diagram.created", data: { name: data.name } },
     });

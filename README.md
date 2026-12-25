@@ -2,7 +2,7 @@
 
 Software, Architecture, IA: plataforma para projetar, compreender, documentar e simular sistemas.
 
-Hoje o projeto está na Fase 2: contas, projetos, permissões e o editor visual, com fluxograma, arquitetura, infraestrutura, mapa mental e sequência. A IA, os documentos e a simulação chegam nas próximas fases. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
+Hoje o projeto está na Fase 3: contas, projetos, permissões, o editor visual (fluxograma, arquitetura, infraestrutura, mapa mental e sequência) e a IA, que conversa sobre o projeto e propõe diagramas e mudanças. Os documentos e a simulação chegam nas próximas fases. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
 
 ## Instalar e abrir
 
@@ -23,6 +23,15 @@ npm run dev
 
 Abra <http://localhost:3000> e crie uma conta. As mensagens de confirmação e de recuperação de senha não saem do computador: elas aparecem em <http://localhost:8025>.
 
+### Ligar a IA
+
+Sem chave, tudo funciona menos o chat. Para ligar, crie uma chave em <https://platform.claude.com>, cole em `ANTHROPIC_API_KEY`, no `.env`, e abra a aplicação de novo. A chave fica só no servidor, e o uso é cobrado na conta dona dela.
+
+- `AI_MODEL` escolhe o modelo. O padrão, `claude-opus-5-6`, exige que a organização aceite a retenção de dados por 30 dias na Anthropic.
+- `AI_LIMIT_USER_USD` e `AI_LIMIT_PROJECT_USD` limitam o gasto em 24 horas, por pessoa e por projeto.
+
+Para medir a qualidade e o custo com 30 pedidos reais, rode `npm run ai:eval`, que mostra a estimativa sem gastar, e depois `npm run ai:eval -- --run`. O relatório fica em `avaliacao-ia/`, fora do git.
+
 ## Comandos
 
 | Comando | O que faz |
@@ -31,6 +40,7 @@ Abra <http://localhost:3000> e crie uma conta. As mensagens de confirmação e d
 | `npm run build` e `npm start` | Compila e abre a versão de produção |
 | `npm run check` | Lint, verificação de tipos e testes de unidade e integração |
 | `npm run test:e2e` | Testes no navegador, contra a versão compilada |
+| `npm run ai:eval` | Avalia a IA com pedidos reais. Só cobra com `-- --run` |
 | `npm run db:migrate` | Cria uma migração depois de mudar `prisma/schema.prisma` |
 | `npm run db:deploy` | Aplica as migrações pendentes |
 
@@ -42,7 +52,7 @@ Os testes precisam do `docker compose` em execução e usam bancos próprios (`s
 | --- | --- |
 | `src/domain` | Regras puras: só importa o próprio domínio e Zod |
 | `src/features` | Casos de uso e telas de cada área. Só `repository.js` fala com o banco |
-| `src/services` | Integrações externas, como e-mail |
+| `src/services` | Integrações externas, como e-mail e a API da Anthropic |
 | `src/components/ui` | Componentes base, sem regra de negócio |
 | `src/lib` | Banco, autenticação, ambiente e utilitários |
 | `src/app` | Rotas e páginas do Next.js, sem regra de negócio |
@@ -61,6 +71,21 @@ O diagrama é um modelo, e toda mudança é uma lista de operações validadas (
 | `src/domain/diagrams/geometry.js` e `sequence.js` | Formas, rotas e posições, usadas pela tela e pela exportação |
 | `src/features/diagrams/editor` | Tela, estado, comandos e salvamento automático |
 | `src/features/diagrams/svg.js` | Desenho exportado em SVG, base do PNG |
+
+### IA
+
+A IA nunca grava no banco. Ela lê e propõe por ferramentas, o servidor valida a proposta com as regras do editor, e só a decisão de uma pessoa muda o diagrama.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/features/ai/prompt.js` | Instruções, ferramentas e o que é enviado ao modelo |
+| `src/features/ai/service.js` | Conversa, correção de propostas inválidas, limites e custo |
+| `src/services/ai` | Único lugar que conhece o SDK, os preços e os limites de uma resposta |
+| `src/domain/diagrams/proposal.js` | Formato da proposta e a conversão para operações |
+| `src/features/diagrams/plan.js` | Lugar de cada elemento novo. A prévia e o servidor usam o mesmo cálculo |
+| `src/features/diagrams/review` | Revisão no desenho, item por item |
+
+Os testes usam um servidor local no lugar da API (`tests/support/fake-anthropic.js`): não precisam de chave e não medem a qualidade das respostas.
 
 ## Colocar em produção
 

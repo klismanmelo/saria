@@ -75,6 +75,7 @@ CREATE TABLE "ai_usage" (
     "id" UUID NOT NULL,
     "projectId" UUID,
     "userId" UUID,
+    "messageId" UUID,
     "model" TEXT NOT NULL,
     "inputTokens" INTEGER NOT NULL DEFAULT 0,
     "cacheReadTokens" INTEGER NOT NULL DEFAULT 0,
@@ -111,6 +112,9 @@ CREATE INDEX "ai_usage_projectId_createdAt_idx" ON "ai_usage"("projectId", "crea
 -- CreateIndex
 CREATE INDEX "ai_usage_userId_createdAt_idx" ON "ai_usage"("userId", "createdAt");
 
+-- CreateIndex
+CREATE INDEX "ai_usage_messageId_idx" ON "ai_usage"("messageId");
+
 -- AddForeignKey
 ALTER TABLE "project_context" ADD CONSTRAINT "project_context_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -140,3 +144,6 @@ ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_projectId_fkey" FOREIGN KEY ("pr
 
 -- AddForeignKey
 ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_messageId_fkey" FOREIGN KEY ("messageId") REFERENCES "chat_message"("id") ON DELETE SET NULL ON UPDATE CASCADE;

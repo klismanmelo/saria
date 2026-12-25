@@ -76,6 +76,8 @@ export function WorkspaceShell({ projects, diagrams, user, theme, initialOpen, c
           <MenuIcon aria-hidden className="size-5" />
         </Button>
         <Link href="/projetos" className="rounded-control"><Wordmark /></Link>
+        {/* Cada área do projeto coloca aqui os próprios botões. */}
+        <div id="acoes-do-projeto" className="ml-auto flex items-center gap-2" />
       </header>
       <div className="flex min-h-0 flex-1">
         {open && <div className="hide-in-focus w-64 shrink-0 border-r border-line bg-panel max-md:hidden"><SidebarContent {...sidebar} /></div>}
