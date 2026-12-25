@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { MCP_SCHEMAS, createMcpServer } from "./mcp-server.js";
-import { describeContext, describeDiagram } from "./prompt.js";
+import { describeContext, describeDiagram, describeDocuments, describePassages } from "./prompt.js";
 import { explain } from "./service.js";
+import { passagePath } from "#src/domain/documents/document.js";
 import { listContext } from "#src/features/context/service.js";
 import { getDiagram, getSuggestion, listDiagrams, proposeChanges, proposeDiagram } from "#src/features/diagrams/service.js";
+import { listDocuments, readPassages, searchProjectKnowledge } from "#src/features/documents/service.js";
 import { getProject, listProjects } from "#src/features/projects/service.js";
 import { env } from "#src/lib/env.js";
 
@@ -22,6 +24,9 @@ const STATUS = {
 const reviewUrl = (projectId, { id, diagramId }) =>
   `${env().APP_URL}/projetos/${projectId}/${diagramId ? `diagramas/${diagramId}?proposta=${id}` : `propostas/${id}`}`;
 
+/** @param {string} projectId @param {{ documentId: string, position: number }} passage */
+const passageUrl = (projectId, passage) => env().APP_URL + passagePath(projectId, passage);
+
 /** @param {string} id @param {string} projectId @param {string | null} diagramId */
 const delivered = (id, projectId, diagramId) =>
   JSON.stringify({ proposal_id: id, situacao: "Entregue para revisão. Nada mudou ainda.", revisar_em: reviewUrl(projectId, { id, diagramId }) });
@@ -36,13 +41,29 @@ async function execute(actor, name, input) {
     }
     case "read_project": {
       const { project_id: projectId } = MCP_SCHEMAS.read_project.parse(input);
-      const [project, items, diagrams] = await Promise.all([getProject(actor, projectId), listContext(actor, projectId), listDiagrams(actor, projectId)]);
+      const [project, items, diagrams, documents] = await Promise.all([
+        getProject(actor, projectId),
+        listContext(actor, projectId),
+        listDiagrams(actor, projectId),
+        listDocuments(actor, projectId),
+      ]);
       const list = diagrams.map(({ id, name: title, type }) => ({ id, name: title, type }));
-      return `${describeContext(project, items)}\n${JSON.stringify({ diagramas: list })}`;
+      return `${describeContext(project, items)}\n${JSON.stringify({ diagramas: list, documentos: describeDocuments(documents) })}`;
     }
     case "read_diagram": {
       const { project_id: projectId, diagram_id: diagramId } = MCP_SCHEMAS.read_diagram.parse(input);
       return describeDiagram(await getDiagram(actor, { id: projectId, diagramId }));
+    }
+    case "search_documents": {
+      const { project_id: projectId, query, document_id: documentId } = MCP_SCHEMAS.search_documents.parse(input);
+      const found = await searchProjectKnowledge(actor, projectId, query, documentId || undefined);
+      return JSON.stringify({ trechos: describePassages(found, (passage) => ({ documento: passage.name, link: passageUrl(projectId, passage) })) });
+    }
+    case "read_document": {
+      const { project_id: projectId, document_id: documentId, from } = MCP_SCHEMAS.read_document.parse(input);
+      const part = await readPassages(actor, { id: projectId, documentId }, from);
+      const passages = describePassages(part.passages, (passage) => ({ link: passageUrl(projectId, passage) }));
+      return JSON.stringify({ documento: part.name, trechos: passages, continua_em: part.next });
     }
     case "propose_new_diagram": {
       const { project_id: projectId, ...proposal } = MCP_SCHEMAS.propose_new_diagram.parse(input);

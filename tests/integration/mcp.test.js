@@ -219,7 +219,7 @@ describe("app do Claude neste computador", () => {
     // O app abre o programa a partir de outra pasta.
     const client = new Client({ name: "teste", version: "1.0.0" });
     await client.connect(new StdioClientTransport({ ...config.mcpServers.saria, cwd: "/" }));
-    expect((await client.listTools()).tools).toHaveLength(6);
+    expect((await client.listTools()).tools).toHaveLength(8);
     expect(await client.callTool({ name: "list_projects", arguments: {} })).toMatchObject({ content: [{ text: expect.stringContaining("Loja") }] });
     expect(await client.callTool({ name: "propose_new_diagram", arguments: flow() })).toMatchObject({ content: [{ text: expect.stringContaining("/propostas/") }] });
     await db().accessKey.deleteMany();

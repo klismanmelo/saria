@@ -27,6 +27,7 @@ model User {
   versions      DiagramVersion[]
   conversations Conversation[]
   suggestions   Suggestion[]
+  documents     ProjectDocument[]
   aiUsage       AiUsage[]
 
   @@map("user")
@@ -111,6 +112,7 @@ model Project {
   activities    ActivityEvent[]
   diagrams      Diagram[]
   context       ProjectContext[]
+  documents     ProjectDocument[]
   conversations Conversation[]
   suggestions   Suggestion[]
   aiUsage       AiUsage[]
@@ -194,6 +196,9 @@ model DiagramVersion {
 
 enum ContextKind {
   REQUIREMENT
+  QUALITY
+  RULE
+  PROCESS
   CONSTRAINT
   DECISION
   NOTE
@@ -212,6 +217,73 @@ model ProjectContext {
 
   @@index([projectId])
   @@map("project_context")
+}
+
+enum DocumentType {
+  PDF
+  TXT
+  MARKDOWN
+}
+
+enum DocumentStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+model ProjectDocument {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  projectId   String         @db.Uuid
+  authorId    String?        @db.Uuid
+  name        String
+  description String         @default("")
+  fileName    String
+  type        DocumentType
+  size        Int
+  status      DocumentStatus @default(PROCESSING)
+  /// Por que o processamento falhou.
+  failure     String?
+  /// Início da tentativa atual. Uma tentativa antiga não grava por cima.
+  startedAt   DateTime       @default(now())
+  createdAt   DateTime       @default(now())
+
+  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  file    DocumentFile?
+  chunks  DocumentChunk[]
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("project_document")
+}
+
+/// Arquivo original, separado para não pesar nas listagens.
+model DocumentFile {
+  documentId String @id @db.Uuid
+  bytes      Bytes
+
+  document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("document_file")
+}
+
+/// Trecho do documento. Em ordem, os trechos formam o texto inteiro.
+model DocumentChunk {
+  documentId String  @db.Uuid
+  /// Começa em 1.
+  position   Int
+  projectId  String  @db.Uuid
+  page       Int?
+  section    String?
+  text       String
+  /// Palavras para a busca, preenchidas por um gatilho criado na migração.
+  search     Unsupported("tsvector")?
+
+  document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, position])
+  @@index([projectId])
+  @@index([search], type: Gin)
+  @@map("document_chunk")
 }
 
 /// Conversa de uma pessoa com a IA dentro de um projeto. Só ela vê.

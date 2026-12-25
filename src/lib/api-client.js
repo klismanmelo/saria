@@ -10,13 +10,15 @@ export class ApiError extends Error {
 
 /** @param {string} path @param {{ method?: string, body?: unknown, keepalive?: boolean }} [options] */
 export async function api(path, { method = "GET", body, keepalive } = {}) {
+  // Um formulário com arquivo segue como está: o navegador define o tipo.
+  const json = body !== undefined && !(body instanceof FormData);
   let response;
   try {
     response = await fetch(path, {
       method,
       keepalive,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: json ? { "content-type": "application/json" } : undefined,
+      body: json ? JSON.stringify(body) : /** @type {FormData | undefined} */ (body),
     });
   } catch {
     throw new ApiError("NETWORK");

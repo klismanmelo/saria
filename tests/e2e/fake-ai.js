@@ -43,6 +43,11 @@ function changes(content) {
 await startFakeAnthropic(({ messages }) => {
   const { content } = messages.at(-1);
   const request = content.at(-1).text ?? "";
+  if (content.at(-1).type === "tool_result") {
+    const [{ ref }] = JSON.parse(content.at(-1).content).trechos;
+    return { text: `O estorno acontece em até **7 dias úteis** [[${ref}]].` };
+  }
+  if (request.startsWith("Consulte")) return { tools: [{ name: "search_documents", input: { query: "prazo de estorno", document_id: "" } }] };
   if (request.startsWith("Crie")) return { tools: [{ name: "propose_new_diagram", input: signUpFlow }] };
   if (request.startsWith("Mude")) return { tools: [{ name: "propose_diagram_changes", input: changes(content) }] };
   if (request.startsWith("Escreva muito")) return { text: "Uma resposta bem longa. ".repeat(400), delay: 30 };

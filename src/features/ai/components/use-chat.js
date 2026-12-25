@@ -11,12 +11,15 @@ import { focusStore } from "#src/lib/focus.js";
  * @property {string | null} errorCode
  * @property {import("#src/domain/ai/chat.js").SuggestionView | null} suggestion
  */
+/** @typedef {import("#src/domain/documents/document.js").SourceView} SourceView */
 
 /** Conversa aberta e envio de pedidos. @param {string} projectId */
 export function useChat(projectId) {
   const base = `/api/projects/${projectId}`;
   const [conversationId, setConversationId] = useState(/** @type {string | null} */ (null));
   const [messages, setMessages] = useState(/** @type {Message[]} */ ([]));
+  /** Trechos citados na conversa inteira. */
+  const [sources, setSources] = useState(/** @type {SourceView[]} */ ([]));
   const [activity, setActivity] = useState(/** @type {string | null} */ (null));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(/** @type {string | null} */ (null));
@@ -31,6 +34,7 @@ export function useChat(projectId) {
       const { conversation } = await api(`${base}/conversations/${id}`);
       if (turn !== reading.current || request.current) return;
       setConversationId(id);
+      setSources(conversation.sources);
       setMessages(conversation.messages);
     },
     [base],
@@ -107,6 +111,7 @@ export function useChat(projectId) {
             update(({ reply }) => ({ reply: reply + event.delta }));
           } else {
             finished = true;
+            setSources((all) => [...all, ...event.sources]);
             update(() => ({ status: event.status, errorCode: event.errorCode, suggestion: event.suggestion }));
           }
         },
@@ -140,5 +145,5 @@ export function useChat(projectId) {
     return () => clearTimeout(timer);
   }, [busy, messages, refresh]);
 
-  return { conversationId, messages, activity, busy, loading, error, open, resume, refresh, start, send, stop };
+  return { conversationId, messages, sources, activity, busy, loading, error, open, resume, refresh, start, send, stop };
 }

@@ -10,7 +10,7 @@ export const REPLY = /** @type {const} */ ({
   effort: "medium",
   maxTokens: 32_000,
   /** Chamadas ao modelo em uma mesma resposta: leituras, proposta e correções. */
-  maxSteps: 6,
+  maxSteps: 8,
   timeoutMs: 4 * 60 * 1000,
   /** A partir daqui a conversa fica cara e lenta: pede uma nova. */
   maxHistoryTokens: 150_000,

@@ -17,9 +17,9 @@ export const chatRequestSchema = z.strictObject({
 /**
  * Eventos enviados ao navegador durante a resposta, um JSON por linha.
  * @typedef {{ type: "started", conversationId: string, messageId: string }
- *   | { type: "activity", value: "thinking" | "reading" | "proposing" | "fixing" }
+ *   | { type: "activity", value: "thinking" | "reading" | "consulting" | "proposing" | "fixing" }
  *   | { type: "text", delta: string }
- *   | { type: "finished", status: "DONE" | "CANCELED" | "FAILED", errorCode: string | null, suggestion: SuggestionView | null }} ChatEvent
+ *   | { type: "finished", status: "DONE" | "CANCELED" | "FAILED", errorCode: string | null, sources: import("#src/domain/documents/document.js").SourceView[], suggestion: SuggestionView | null }} ChatEvent
  */
 /** @typedef {{ id: string, name: string, type: string, diagramId: string | null, status: string }} SuggestionView */
 

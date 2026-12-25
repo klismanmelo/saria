@@ -2,7 +2,7 @@
 
 Software, Architecture, IA: plataforma para projetar, compreender, documentar e simular sistemas.
 
-Hoje o projeto está na Fase 3: contas, projetos, permissões, o editor visual (fluxograma, arquitetura, infraestrutura, mapa mental e sequência) e a IA, que conversa sobre o projeto e propõe diagramas e mudanças. Os documentos e a simulação chegam nas próximas fases. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
+Hoje o projeto está na Fase 4: contas, projetos, permissões, o editor visual (fluxograma, arquitetura, infraestrutura, mapa mental e sequência), a IA, que conversa sobre o projeto e propõe diagramas e mudanças, e os documentos, que a IA consulta e cita. A simulação chega na próxima fase. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
 
 ## Instalar e abrir
 
@@ -104,7 +104,18 @@ A IA nunca grava no banco. Ela lê e propõe por ferramentas, o servidor valida 
 | `src/features/diagrams/plan.js` | Lugar de cada elemento novo. A prévia e o servidor usam o mesmo cálculo |
 | `src/features/diagrams/review` | Revisão no desenho, item por item |
 
-Os testes usam um servidor local no lugar da API (`tests/support/fake-anthropic.js`): não precisam de chave e não medem a qualidade das respostas.
+### Documentos
+
+O arquivo é guardado no PostgreSQL. Depois da resposta ao envio, o texto é extraído e dividido em trechos, que servem à leitura, à busca e às citações.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/domain/documents/split.js` | Divisão em trechos, sem misturar páginas nem seções |
+| `src/domain/documents/document.js` | Tipos aceitos, limites e formato das referências |
+| `src/services/document-processing` | Extração do texto. O PDF é lido em um processo separado |
+| `src/features/documents/service.js` | Envio, processamento e `searchProjectKnowledge`, a busca usada pela tela, pelo chat e pelo MCP |
+
+Os testes da IA usam um servidor local no lugar da API (`tests/support/fake-anthropic.js`): não precisam de chave e não medem a qualidade das respostas.
 
 ## Colocar em produção
 

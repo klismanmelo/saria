@@ -30,6 +30,12 @@ const STATUS = {
   AI_NO_CREDIT: 503,
   ACCESS_KEY_NOT_FOUND: 404,
   ACCESS_KEY_LIMIT: 422,
+  DOCUMENT_NOT_FOUND: 404,
+  DOCUMENT_TYPE: 422,
+  DOCUMENT_EMPTY: 422,
+  DOCUMENT_TOO_LARGE: 413,
+  DOCUMENTS_FULL: 422,
+  DOCUMENT_NOT_READY: 409,
   AI_BUSY: 503,
   AI_UNAVAILABLE: 503,
   AI_TIMEOUT: 504,
@@ -61,17 +67,33 @@ function assertSameOrigin(request) {
   if (origin && origin !== env().APP_URL) throw new DomainError("FORBIDDEN_ORIGIN");
 }
 
-/** @param {Request} request */
-export async function readJson(request) {
+/** @param {Request} request @param {number} limit */
+async function readBody(request, limit) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request.body ?? []) {
     size += chunk.byteLength;
-    if (size > MAX_BODY_BYTES) throw new DomainError("PAYLOAD_TOO_LARGE");
+    if (size > limit) throw new DomainError("PAYLOAD_TOO_LARGE");
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+/** Formulário com arquivo. @param {Request} request @param {number} limit */
+export async function readForm(request, limit) {
+  const body = await readBody(request, limit);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
+  } catch {
+    throw new DomainError("INVALID_INPUT");
+  }
+}
+
+/** @param {Request} request */
+export async function readJson(request) {
+  const body = await readBody(request, MAX_BODY_BYTES);
+  try {
+    return JSON.parse(body.toString("utf8"));
   } catch {
     throw new DomainError("INVALID_INPUT");
   }
