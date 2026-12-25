@@ -1,5 +1,16 @@
 import { ZodError, z } from "zod";
-import { SYSTEM, TOOLS, contractId, describeContext, describeDiagram, readDiagramSchema } from "./prompt.js";
+import {
+  SYSTEM,
+  TOOLS,
+  contractId,
+  describeContext,
+  describeDiagram,
+  describeDocuments,
+  describePassages,
+  readDiagramSchema,
+  readDocumentSchema,
+  searchDocumentsSchema,
+} from "./prompt.js";
 import {
   beginReply,
   findConversation,
@@ -13,9 +24,11 @@ import {
   suggestionStatuses,
 } from "./repository.js";
 import { chatRequestSchema, titleOf } from "#src/domain/ai/chat.js";
+import { refsIn } from "#src/domain/documents/document.js";
 import { DomainError } from "#src/domain/errors.js";
 import { listContext } from "#src/features/context/service.js";
 import { getDiagram, getSuggestion, listDiagrams, proposeChanges, proposeDiagram } from "#src/features/diagrams/service.js";
+import { listDocuments, readPassages, resolveSources, searchProjectKnowledge } from "#src/features/documents/service.js";
 import { authorizeProject } from "#src/features/projects/service.js";
 import { env } from "#src/lib/env.js";
 import { CanceledError, aiConfigured, generate } from "#src/services/ai/client.js";
@@ -50,10 +63,12 @@ export async function getConversation(actor, { id: projectId, conversationId }) 
   const conversation = valid ? await findConversation(scope, conversationId) : null;
   if (!conversation) throw new DomainError("CONVERSATION_NOT_FOUND");
   const { busyUntil, messages, ...rest } = conversation;
+  const sources = await resolveSources(actor, projectId, refsIn(messages.map(({ reply }) => reply).join("\n")));
   const running = busyUntil !== null && busyUntil > new Date();
   return {
     ...rest,
     running,
+    sources,
     // Uma resposta que ficou aberta depois do prazo foi interrompida no servidor.
     messages: messages.map((message) =>
       message.status === "RUNNING" && !running ? { ...message, status: "FAILED", errorCode: "AI_UNAVAILABLE" } : message,
@@ -78,9 +93,10 @@ export async function startReply(actor, projectId, input) {
   const scope = { projectId, userId: actor.userId };
   const request = chatRequestSchema.parse(input);
   if (!aiConfigured()) throw new DomainError("AI_NOT_CONFIGURED");
-  const [items, diagrams, open] = await Promise.all([
+  const [items, diagrams, documents, open] = await Promise.all([
     listContext(actor, projectId),
     listDiagrams(actor, projectId),
+    listDocuments(actor, projectId),
     request.diagramId ? getDiagram(actor, { id: projectId, diagramId: request.diagramId }) : null,
   ]);
   if (request.conversationId) {
@@ -112,7 +128,7 @@ export async function startReply(actor, projectId, input) {
     emit({ type: "started", conversationId, messageId });
     try {
       const statuses = await suggestionStatuses(scope, (state.pending ?? []).flatMap(({ suggestionId: id }) => id ?? []));
-      const opening = openingTurn({ state, statuses, context: describeContext(project, items), diagrams, open, request });
+      const opening = openingTurn({ state, statuses, context: describeContext(project, items), diagrams, documents, open, request });
       turns = [opening.turn];
       next = opening.state;
       const result = await converse({
@@ -149,10 +165,12 @@ export async function startReply(actor, projectId, input) {
     try {
       await finishReply(conversationId, messageId, { status, reply, errorCode, turns, state: next });
       const suggestion = suggestionId ? await getSuggestion(actor, { id: projectId, suggestionId }) : null;
+      const sources = await resolveSources(actor, projectId, refsIn(reply));
       emit({
         type: "finished",
         status,
         errorCode,
+        sources,
         suggestion: suggestion && {
           id: suggestion.id,
           name: suggestion.name,
@@ -163,7 +181,7 @@ export async function startReply(actor, projectId, input) {
       });
     } catch (error) {
       console.error("[ia] a resposta não foi guardada", error);
-      emit({ type: "finished", status: "FAILED", errorCode: "UNEXPECTED", suggestion: null });
+      emit({ type: "finished", status: "FAILED", errorCode: "UNEXPECTED", sources: [], suggestion: null });
     }
   }
   return { conversationId, messageId, run };
@@ -187,6 +205,9 @@ export function withoutForeignThinking(history, contract) {
   );
 }
 
+/** @type {Record<string, "reading" | "consulting">} */
+const ACTIVITIES = { read_diagram: "reading", search_documents: "consulting", read_document: "consulting" };
+
 /** @type {Record<string, string>} */
 const OUTCOMES = {
   PENDING: "Proposta entregue. A pessoa ainda não decidiu.",
@@ -203,16 +224,18 @@ const OUTCOMES = {
  * @param {Map<string, string>} input.statuses
  * @param {string} input.context
  * @param {{ id: string, name: string, type: string }[]} input.diagrams
+ * @param {Parameters<typeof describeDocuments>[0]} input.documents
  * @param {Awaited<ReturnType<typeof getDiagram>> | null} input.open
  * @param {{ text: string, selection: string[] }} input.request
  * @returns {{ turn: Turn, state: ConversationState }}
  */
-export function openingTurn({ state, statuses, context, diagrams, open, request }) {
+export function openingTurn({ state, statuses, context, diagrams, documents, open, request }) {
   /** @type {string[]} */
   const parts = [];
   const list = JSON.stringify(diagrams.map(({ id, name, type }) => ({ id, name, type })).sort((a, b) => (a.id < b.id ? -1 : 1)));
-  const known = `${context}\n${list}`;
-  if (state.context !== known) parts.push(`<contexto_do_projeto>${context}</contexto_do_projeto>`, `<diagramas_do_projeto>${list}</diagramas_do_projeto>`);
+  const files = documents.length ? JSON.stringify(describeDocuments(documents)) : "";
+  const known = `${context}\n${list}${files && `\n${files}`}`;
+  if (state.context !== known) parts.push(`<contexto_do_projeto>${context}</contexto_do_projeto>`, `<diagramas_do_projeto>${list}</diagramas_do_projeto>`, `<documentos_do_projeto>${files || "nenhum"}</documentos_do_projeto>`);
   const sent = { ...state.diagrams };
   if (open) {
     if (sent[open.id] !== open.revision) parts.push(`<diagrama_aberto>${describeDiagram(open)}</diagrama_aberto>`);
@@ -265,7 +288,7 @@ async function converse({ history, turns, scope, actor, messageId, cancel, emit 
         emit({ type: "text", delta: breakNext ? `\n\n${delta}` : delta });
         breakNext = false;
       },
-      onTool: (name) => emit({ type: "activity", value: name === "read_diagram" ? "reading" : "proposing" }),
+      onTool: (name) => emit({ type: "activity", value: ACTIVITIES[name] ?? "proposing" }),
     });
     if (stopReason === "refusal") throw new DomainError("AI_REFUSED");
     if (stopReason === "model_context_window_exceeded") throw new DomainError("AI_CONVERSATION_TOO_LONG");
@@ -290,9 +313,9 @@ async function converse({ history, turns, scope, actor, messageId, cancel, emit 
     let proposal;
     for (const call of calls) {
       try {
-        if (call.name === "read_diagram") {
-          const { diagram_id: diagramId } = readDiagramSchema.parse(call.input);
-          results.push({ toolUseId: call.id, content: describeDiagram(await getDiagram(actor, { id: scope.projectId, diagramId })) });
+        const content = await consult(actor, scope.projectId, call);
+        if (content !== null) {
+          results.push({ toolUseId: call.id, content });
         } else if (proposal) {
           results.push({ toolUseId: call.id, content: "Só uma proposta por resposta. Esta não foi entregue.", failed: true });
         } else {
@@ -322,6 +345,27 @@ async function converse({ history, turns, scope, actor, messageId, cancel, emit 
     });
   }
   throw new DomainError("AI_INVALID_OUTPUT");
+}
+
+/** Executa uma ferramenta de leitura. As outras devolvem `null`. @param {Actor} actor @param {string} projectId @param {{ name: string, input: unknown }} call */
+async function consult(actor, projectId, { name, input }) {
+  /** @param {{ ref: string }} passage */
+  const cite = ({ ref }) => ({ ref });
+  if (name === "read_diagram") {
+    const { diagram_id: diagramId } = readDiagramSchema.parse(input);
+    return describeDiagram(await getDiagram(actor, { id: projectId, diagramId }));
+  }
+  if (name === "search_documents") {
+    const { query, document_id: documentId } = searchDocumentsSchema.parse(input);
+    const found = await searchProjectKnowledge(actor, projectId, query, documentId || undefined);
+    return JSON.stringify({ trechos: describePassages(found, ({ ref, name: documento }) => ({ ref, documento })) });
+  }
+  if (name === "read_document") {
+    const { document_id: documentId, from } = readDocumentSchema.parse(input);
+    const part = await readPassages(actor, { id: projectId, documentId }, from);
+    return JSON.stringify({ documento: part.name, trechos: describePassages(part.passages, cite), continua_em: part.next });
+  }
+  return null;
 }
 
 /** Erro previsto, em termos que o modelo consegue corrigir. O resto segue adiante. @param {unknown} error */

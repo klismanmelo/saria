@@ -1,8 +1,11 @@
+import { Fragment } from "react";
+
 /**
- * O pouco de formatação que a IA usa: parágrafos, listas, negrito e código. O
- * texto vira elementos do React, nunca HTML.
+ * O pouco de formatação que a IA usa: parágrafos, listas, negrito, código e
+ * citações, que `cite` transforma em links. O texto vira elementos do React, nunca HTML.
+ * @param {{ children: string, cite: (ref: string) => import("react").ReactNode }} props
  */
-export function RichText({ children }) {
+export function RichText({ children, cite }) {
   /** @type {{ list: "ul" | "ol" | null, lines: string[] }[]} */
   const blocks = [];
   for (const paragraph of children.split(/\n{2,}/)) {
@@ -24,20 +27,21 @@ export function RichText({ children }) {
       {blocks.map(({ list: List, lines }, i) =>
         List ? (
           <List key={i} className={List === "ul" ? "grid list-disc gap-1 pl-5" : "grid list-decimal gap-1 pl-5"}>
-            {lines.map((line, j) => <li key={j}><Inline text={line} /></li>)}
+            {lines.map((line, j) => <li key={j}><Inline text={line} cite={cite} /></li>)}
           </List>
         ) : (
-          <p key={i} className="whitespace-pre-line"><Inline text={lines.join("\n")} /></p>
+          <p key={i} className="whitespace-pre-line"><Inline text={lines.join("\n")} cite={cite} /></p>
         ),
       )}
     </div>
   );
 }
 
-function Inline({ text }) {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, i) => {
-    if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>;
+function Inline({ text, cite }) {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\[[0-9a-f]{8}-\d{1,5}\]\])/).map((part, i) => {
+    if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i} className="font-semibold"><Inline text={part.slice(2, -2)} cite={cite} /></strong>;
     if (/^`[^`]+`$/.test(part)) return <code key={i} className="rounded-control bg-raised px-1 font-sans">{part.slice(1, -1)}</code>;
+    if (part.startsWith("[[") && part.endsWith("]]")) return <Fragment key={i}>{cite(part.slice(2, -2))}</Fragment>;
     return part;
   });
 }

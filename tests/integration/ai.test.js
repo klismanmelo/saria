@@ -11,6 +11,7 @@ import * as suggestions from "#src/app/api/projects/[id]/suggestions/[suggestion
 import * as projects from "#src/app/api/projects/route.js";
 import { db } from "#src/lib/db.js";
 import { env } from "#src/lib/env.js";
+import { REPLY } from "#src/services/ai/config.js";
 import { startFakeAnthropic } from "../support/fake-anthropic.js";
 import { request, resetDatabase, signedInUser } from "./helpers.js";
 
@@ -228,11 +229,11 @@ describe("propostas", () => {
     expect(api.requests[1].messages.at(-1).content[0]).toMatchObject({ type: "tool_result", is_error: true });
   });
 
-  test("desiste depois de seis tentativas inválidas, sem proposta", async () => {
+  test("desiste no limite de tentativas inválidas, sem proposta", async () => {
     const broken = { ...newFlow, input: { ...newFlow.input, nodes: [] } };
     script = Array.from({ length: 10 }, () => ({ tools: [broken] }));
     expect(await ask("Crie")).toMatchObject({ status: "FAILED", errorCode: "AI_INVALID_OUTPUT", suggestion: null });
-    expect(api.requests).toHaveLength(6);
+    expect(api.requests).toHaveLength(REPLY.maxSteps);
     expect(await db().suggestion.count()).toBe(0);
   });
 

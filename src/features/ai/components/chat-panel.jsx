@@ -14,6 +14,7 @@ import { IconButton } from "#src/components/ui/icon-button.jsx";
 import { Notice } from "#src/components/ui/notice.jsx";
 import { useToast } from "#src/components/ui/toast.jsx";
 import { REQUEST_MAX } from "#src/domain/ai/chat.js";
+import { passagePath, refsIn } from "#src/domain/documents/document.js";
 import { api } from "#src/lib/api-client.js";
 import { cn } from "#src/lib/cn.js";
 import { focusStore } from "#src/lib/focus.js";
@@ -127,7 +128,7 @@ export function ChatPanel({ projectId, access, onClose }) {
 }
 
 function Messages({ chat, projectId, onDiagram, suggest, onNavigate }) {
-  const { messages, activity, loading } = chat;
+  const { messages, sources, activity, loading } = chat;
   const list = useRef(/** @type {HTMLDivElement | null} */ (null));
   /** Acompanha o fim, até a pessoa rolar para cima. */
   const following = useRef(true);
@@ -176,7 +177,7 @@ function Messages({ chat, projectId, onDiagram, suggest, onNavigate }) {
             <p className="ml-6 justify-self-end rounded-panel bg-raised px-3 py-2 break-words whitespace-pre-line">
               <span className="sr-only">{text.you}: </span>{message.request}
             </p>
-            {message.reply && <div><span className="sr-only">{text.ai}: </span><RichText>{message.reply}</RichText></div>}
+            {message.reply && <Reply message={message} sources={sources} projectId={projectId} onNavigate={onNavigate} />}
             {message.suggestion && <ProposalCard projectId={projectId} onNavigate={onNavigate} suggestion={message.suggestion} />}
             {message.status === "FAILED" && <Notice tone="error">{errorMessage(message.errorCode)}</Notice>}
             {message.status === "CANCELED" && <p className="text-sm text-ink-soft">{text.canceled}</p>}
@@ -188,6 +189,46 @@ function Messages({ chat, projectId, onDiagram, suggest, onNavigate }) {
           <><LoaderCircle aria-hidden className="size-4 animate-spin" />{text.activity[activity ?? "writing"]}</>
         ) : last?.status === "DONE" ? text.finished : ""}
       </p>
+    </div>
+  );
+}
+
+/** A resposta com um número em cada citação e a lista das fontes no fim. */
+function Reply({ message: { reply, status }, sources, projectId, onNavigate }) {
+  const refs = refsIn(reply);
+  /** @param {string} ref */
+  const sourceOf = (ref) => sources.find((source) => source.ref === ref);
+  /** Várias citações do mesmo trecho usam o mesmo número. */
+  const cited = refs.flatMap((ref) => sourceOf(ref) ?? []);
+  /** @param {string} ref */
+  function cite(ref) {
+    const source = sourceOf(ref);
+    // Enquanto a resposta chega, as fontes ainda não foram conferidas.
+    if (!source) return status === "RUNNING" ? null : <span className="text-sm text-ink-soft"> ({text.lostSource})</span>;
+    const number = cited.indexOf(source) + 1;
+    return (
+      <Link href={passagePath(projectId, source)} onClick={onNavigate} aria-label={text.source(number, source.name)} className="ml-0.5 rounded-control bg-raised px-1 text-sm font-semibold text-accent-ink hover:underline">
+        {number}
+      </Link>
+    );
+  }
+  return (
+    <div>
+      <span className="sr-only">{text.ai}: </span>
+      <RichText cite={cite}>{status === "RUNNING" ? reply.replace(/\[\[?[0-9a-f-]*\]?$/, "") : reply}</RichText>
+      {cited.length > 0 && (
+        <div className="mt-3 border-t border-line pt-2 text-sm">
+          <p className="font-semibold">{text.sources}</p>
+          <ol className="mt-1 grid list-decimal gap-1 pl-5">
+            {cited.map((source) => (
+              <li key={source.ref} className="break-words">
+                <Link href={passagePath(projectId, source)} onClick={onNavigate} className="underline underline-offset-2">{source.name}</Link>
+                {(source.page || source.section) && <span className="text-ink-soft">, {source.page ? t.document.page(source.page) : source.section}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }

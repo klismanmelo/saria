@@ -107,3 +107,21 @@ O conteúdo lido pelas ferramentas vai para a conta do Claude da pessoa e segue 
 ## 22. Chave de acesso separada da sessão
 
 A chave vale só no MCP e com as permissões atuais da pessoa em cada projeto. São 256 bits aleatórios, mostrados uma vez e guardados como SHA-256: um hash lento protege senhas fracas, o que não é o caso. A pessoa pode revogar a qualquer momento.
+
+## 23. Documentos processados no próprio servidor, sem fila
+
+O planejamento previa um processo separado com pg-boss. A SArIA extrai o texto logo depois de responder ao envio, um PDF por vez, e a tela mostra o andamento. É menos um programa para abrir e operar. Se o servidor cair no meio, o documento aparece como interrompido depois de 10 minutos e a pessoa tenta de novo. A fila volta a fazer sentido com vários servidores ou volume alto, e troca só quem chama `processDocument`.
+
+O PDF vem de fora, então é lido em um processo filho sem variáveis de ambiente, com leitura restrita ao próprio código, 512 MB de memória e um minuto de prazo. Um arquivo malicioso derruba só esse processo. O bloqueio de rede não está incluído, porque o Node.js 24 não o oferece.
+
+## 24. Arquivo original no PostgreSQL
+
+Fica em uma tabela separada, com até 10 MB por arquivo e 50 documentos por projeto. O backup é um só, excluir o projeto apaga tudo e não há serviço de arquivos para configurar. Se o volume crescer, só `repository.js` muda.
+
+## 25. Busca textual em português, sem embeddings
+
+Um trecho serve se tiver qualquer palavra do pedido, e os que cobrem mais palavras vêm antes, porque as pessoas e a IA perguntam com frases inteiras. O índice guarda as palavras com e sem acento. Sinônimos não são encontrados: a IA é instruída a tentar outros termos. Embeddings entram atrás de `searchProjectKnowledge` se perguntas reais falharem.
+
+## 26. Citações conferidas pelo servidor
+
+A IA cita com uma referência curta, e o servidor só transforma em link as que existem no projeto. Isso garante que o trecho existe, não que ele sustenta a afirmação: por isso o link abre o trecho original. As referências são resolvidas ao abrir a conversa, então um documento excluído aparece como fonte indisponível.
