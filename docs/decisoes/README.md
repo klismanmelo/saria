@@ -90,8 +90,20 @@ Cada chamada registra uma estimativa, sob uma trava por pessoa e por projeto, e 
 
 ## 19. Conversas são de quem as começou
 
-Outros membros do projeto não veem a conversa, só as propostas que recebem o link para revisar. O contexto do projeto é de todos. À Anthropic vão o contexto, os nomes dos diagramas e o conteúdo dos que entram na resposta. Nome e e-mail da pessoa não vão.
+Outros membros do projeto não veem a conversa, só as propostas que recebem o link para revisar. As propostas que chegam por MCP não têm conversa na SArIA, então aparecem na página do projeto para todos os membros. O contexto do projeto é de todos. À Anthropic vão o contexto, os nomes dos diagramas e o conteúdo dos que entram na resposta. Nome e e-mail da pessoa não vão.
 
 ## 20. Recusa do modelo é mostrada, sem trocar de modelo
 
 A API permite repetir em outro modelo um pedido recusado. A SArIA mostra a recusa, porque trocar em silêncio mudaria a qualidade e o custo sem a pessoa saber.
+
+## 21. O Claude de cada pessoa se conecta por MCP
+
+Uma assinatura do Claude não paga chamadas de API, então ela não alimenta o chat da SArIA. O caminho é o inverso: o Claude da pessoa usa a SArIA como ferramenta. As ferramentas leem e propõem, com a mesma validação e a mesma revisão do chat. Nenhuma altera um diagrama. O custo fica na assinatura, por isso os limites de gasto da SArIA não se aplicam.
+
+O endpoint `POST /api/mcp` não guarda sessão. O app do Claude no computador só abre programas locais, então `scripts/claude-bridge.js` repassa os pedidos a esse endpoint. Regras, permissões e banco continuam em um lugar só.
+
+O conteúdo lido pelas ferramentas vai para a conta do Claude da pessoa e segue as regras de privacidade dessa conta.
+
+## 22. Chave de acesso separada da sessão
+
+A chave vale só no MCP e com as permissões atuais da pessoa em cada projeto. São 256 bits aleatórios, mostrados uma vez e guardados como SHA-256: um hash lento protege senhas fracas, o que não é o caso. A pessoa pode revogar a qualquer momento.

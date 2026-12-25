@@ -199,10 +199,10 @@ export const rejectSuggestionRow = (scope, suggestionId) =>
 
 /**
  * @param {{ projectId: string, userId: string }} scope
- * @param {{ messageId: string, diagramId: string | null, name: string, type: string, summary: string, operations: Operation[] }} data
+ * @param {{ messageId: string | null, diagramId: string | null, name: string, type: string, summary: string, operations: Operation[] }} data
  */
 export const insertSuggestion = async ({ projectId, userId }, data) =>
-  (await db().suggestion.create({ data: { ...data, projectId, authorId: userId }, select: { id: true } })).id;
+  (await db().suggestion.create({ data: { ...data, origin: data.messageId ? "CHAT" : "MCP", projectId, authorId: userId }, select: { id: true } })).id;
 
 /** @param {{ projectId: string, userId: string }} scope @param {string} suggestionId */
 export async function findSuggestion({ projectId, userId }, suggestionId) {
@@ -212,3 +212,15 @@ export async function findSuggestion({ projectId, userId }, suggestionId) {
   });
   return row && { ...row, operations: /** @type {Operation[]} */ (/** @type {unknown} */ (row.operations)) };
 }
+
+/**
+ * Propostas enviadas pelo Claude de alguém. As do chat aparecem na própria conversa.
+ * @param {{ projectId: string, userId: string }} scope
+ */
+export const listPendingSuggestions = ({ projectId, userId }) =>
+  db().suggestion.findMany({
+    where: { projectId, project: memberOf(userId), status: "PENDING", origin: "MCP" },
+    select: { id: true, name: true, type: true, summary: true, diagramId: true, createdAt: true, author: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });

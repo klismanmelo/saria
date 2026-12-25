@@ -23,6 +23,7 @@ import {
   findVersion,
   insertDiagram,
   insertSuggestion,
+  listPendingSuggestions,
   insertVersion,
   listDiagramNamesOf,
   listDiagramsFor,
@@ -180,7 +181,7 @@ function checkedOperations(diagram, changes) {
 
 /**
  * Guarda a proposta de um diagrama novo. Nada é criado até alguém aceitar.
- * @param {Actor} actor @param {string} projectId @param {string} messageId @param {unknown} input
+ * @param {Actor} actor @param {string} projectId @param {string | null} messageId @param {unknown} input
  */
 export async function proposeDiagram(actor, projectId, messageId, input) {
   await authorizeProject(actor, projectId, "suggestion.create");
@@ -193,13 +194,19 @@ export async function proposeDiagram(actor, projectId, messageId, input) {
   );
 }
 
-/** Guarda a proposta de alteração de um diagrama. @param {Actor} actor @param {string} projectId @param {string} messageId @param {unknown} input */
+/** Guarda a proposta de alteração de um diagrama. @param {Actor} actor @param {string} projectId @param {string | null} messageId @param {unknown} input */
 export async function proposeChanges(actor, projectId, messageId, input) {
   const { diagram_id: diagramId, ...changes } = changesProposal.parse(input);
   const scope = await scopeFor(actor, { id: projectId, diagramId }, "suggestion.create");
   const { name, type, content } = found(await findDiagram(scope));
   const operations = checkedOperations(content, changes);
   return insertSuggestion(scope, { messageId, diagramId, name, type, summary: changes.summary, operations });
+}
+
+/** Propostas vindas de fora do chat, à espera de decisão. @param {Actor} actor @param {string} projectId */
+export async function listProposals(actor, projectId) {
+  await authorizeProject(actor, projectId, "project.view");
+  return listPendingSuggestions({ projectId, userId: actor.userId });
 }
 
 /** @param {Actor} actor @param {{ id: string, suggestionId: string }} ref */

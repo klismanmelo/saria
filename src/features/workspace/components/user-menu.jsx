@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, Moon, Sun } from "lucide-react";
+import { ChevronsUpDown, KeyRound, LogOut, Moon, Sun } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Menu, MenuItem } from "#src/components/ui/menu.jsx";
 import { useToast } from "#src/components/ui/toast.jsx";
@@ -10,6 +11,7 @@ import { errorMessage, t } from "#src/messages/pt-br.js";
 
 export function UserMenu({ user, initialTheme }) {
   const [theme, setTheme] = useState(initialTheme);
+  const router = useRouter();
   const toast = useToast();
 
   function toggleTheme() {
@@ -45,6 +47,7 @@ export function UserMenu({ user, initialTheme }) {
       <MenuItem icon={theme === "dark" ? Sun : Moon} onSelect={toggleTheme}>
         {theme === "dark" ? t.workspace.lightTheme : t.workspace.darkTheme}
       </MenuItem>
+      <MenuItem icon={KeyRound} onSelect={() => router.push("/conectar-claude")}>{t.workspace.connectClaude}</MenuItem>
       <MenuItem icon={LogOut} onSelect={signOut}>{t.account.signOut}</MenuItem>
     </Menu>
   );
