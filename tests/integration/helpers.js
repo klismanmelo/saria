@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "#src/lib/auth.js";
 import { db } from "#src/lib/db.js";
-import { memoryOutbox } from "#src/services/email/mailer.js";
 
 export const APP_URL = "http://localhost:3000";
-export const PASSWORD = "senha-bem-comprida";
+
+/** O AuthFlux de mentira aberto por env.js. @type {import("../support/fake-authflux.js").FakeAuthFlux} */
+export const authflux = /** @type {any} */ (globalThis).authflux;
 
 export async function resetDatabase() {
-  memoryOutbox.length = 0;
+  authflux.reset();
   await db().project.deleteMany();
   await db().user.deleteMany();
   await db().rateLimit.deleteMany();
@@ -30,14 +31,6 @@ export function request(path, { method = "GET", body, cookie, origin = APP_URL }
 export const authPost = (path, body) =>
   auth().handler(request(`/api/auth${path}`, { method: "POST", body }));
 
-/** @param {string} to @returns {string} */
-export function lastLinkFor(to) {
-  const email = memoryOutbox.findLast((message) => message.to === to);
-  const link = email?.text.match(/https?:\S+/)?.[0];
-  if (!link) throw new Error(`Nenhum link enviado para ${to}`);
-  return link;
-}
-
 /** @param {Response} response */
 export const cookieOf = (response) =>
   response.headers
@@ -45,11 +38,21 @@ export const cookieOf = (response) =>
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
 
-/** Cadastra e confirma uma pessoa pelo fluxo real. @param {string} name */
+/**
+ * Entra pelo fluxo real, do botão à volta do AuthFlux.
+ * @param {import("../support/fake-authflux.js").Person} person
+ */
+export async function signIn(person) {
+  const start = await authPost("/sign-in/social", { provider: "authflux", callbackURL: "/projetos", errorCallbackURL: "/entrar" });
+  const { url } = await start.json();
+  const back = await auth().handler(request(authflux.approve(url, person), { cookie: cookieOf(start) }));
+  return { location: back.headers.get("location"), cookie: cookieOf(back) };
+}
+
+/** @param {string} name */
 export async function signedInUser(name) {
-  const email = `${name.toLowerCase()}-${randomUUID()}@exemplo.com`;
-  await authPost("/sign-up/email", { name, email, password: PASSWORD });
-  const verified = await auth().handler(new Request(lastLinkFor(email)));
-  const user = await db().user.findUniqueOrThrow({ where: { email } });
-  return { id: user.id, email, cookie: cookieOf(verified) };
+  const person = { name, email: `${name.toLowerCase()}-${randomUUID()}@exemplo.com` };
+  const { cookie } = await signIn(person);
+  const user = await db().user.findUniqueOrThrow({ where: { email: person.email } });
+  return { id: user.id, email: person.email, cookie };
 }

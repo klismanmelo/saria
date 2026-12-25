@@ -26,7 +26,7 @@ const server = createMcpServer(async (name, input) => {
   } catch {
     return failure(`A SArIA não respondeu em ${SARIA_URL}. Peça para a pessoa abrir a SArIA neste computador e tentar de novo.`);
   }
-  if (response.status === 401) return failure("A chave de acesso foi revogada ou está errada. Peça para a pessoa criar outra em Conectar ao Claude, na SArIA.");
+  if (response.status === 401) return failure("A SArIA recusou a chave de acesso. Peça para a pessoa entrar na SArIA de novo e, se não resolver, criar outra chave em Conectar ao Claude.");
   const body = await response.json().catch(() => null);
   return body?.result ?? failure("A SArIA teve um erro inesperado. Tente de novo.");
 });

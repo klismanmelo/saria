@@ -64,8 +64,9 @@ describe("configuração", () => {
     DATABASE_URL: "postgresql://a:b@localhost/c",
     APP_URL: "http://localhost:3000/",
     BETTER_AUTH_SECRET: "x".repeat(32),
-    SMTP_URL: "smtp://localhost:1025",
-    EMAIL_FROM: "a@b.c",
+    AUTHFLUX_URL: "https://authflux.exemplo.com",
+    AUTHFLUX_CLIENT_ID: "saria",
+    AUTHFLUX_CLIENT_SECRET: "segredo",
   };
 
   test("aceita valores válidos e normaliza o endereço", () => {
@@ -81,9 +82,5 @@ describe("configuração", () => {
   test("aponta a variável sem mostrar o valor", () => {
     expect(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: "segredo-curto" })).toThrow(/BETTER_AUTH_SECRET/);
     expect(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: "segredo-curto" })).not.toThrow(/segredo-curto/);
-  });
-
-  test("não aceita caixa em memória em produção", () => {
-    expect(() => parseEnv({ ...valid, NODE_ENV: "production", SMTP_URL: "memory:" })).toThrow(/SMTP_URL/);
   });
 });

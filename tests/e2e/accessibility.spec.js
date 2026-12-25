@@ -4,7 +4,7 @@ import { createProject, expectAccessible, signUp } from "./helpers.js";
 for (const theme of ["dark", "light"]) {
   test(`telas passam na verificação WCAG 2.1 AA, tema ${theme}`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: "saria_theme", value: theme, url: baseURL }]);
-    for (const path of ["/entrar", "/criar-conta", "/confirmar-email?error=TOKEN_EXPIRED", "/recuperar-senha", "/redefinir-senha", "/redefinir-senha?token=x"]) {
+    for (const path of ["/entrar", "/entrar?error=account_not_linked"]) {
       await page.goto(path);
       await expectAccessible(page);
     }

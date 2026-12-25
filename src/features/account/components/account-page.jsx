@@ -17,7 +17,3 @@ export function AccountPage({ title, description, step, children }) {
     </div>
   );
 }
-
-export const TextLink = (props) => (
-  <Link className="rounded-control font-medium text-accent-ink underline underline-offset-4" {...props} />
-);

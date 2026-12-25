@@ -12,9 +12,9 @@ O Better Auth ainda não suporta o Prisma 8. Por isso `prisma`, `@prisma/client`
 
 O `npm audit` acusa quatro alertas altos na ferramenta de linha de comando do Prisma, que não atende usuários. `npm audit fix --force` troca a versão e quebra o projeto. Rever a cada fase.
 
-## 3. Better Auth para contas e sessões
+## 3. Better Auth para as sessões
 
-As sessões ficam no banco e podem ser revogadas: trocar a senha encerra todas. O cadastro com um e-mail já usado responde igual a um novo, para não revelar quem tem conta.
+As sessões ficam no banco e podem ser encerradas pelo servidor. A entrada é pelo AuthFlux (decisão 28).
 
 ## 4. Permissão no servidor e 404 para quem não participa
 
@@ -131,3 +131,13 @@ A IA cita com uma referência curta, e o servidor só transforma em link as que 
 Só a `main` é publicada: as outras branches usariam o mesmo banco. As migrações rodam antes do build, então cada uma precisa funcionar também com a versão anterior do código, que segue no ar até o build terminar. Funções e banco ficam em São Paulo.
 
 A Vercel recusa pedidos acima de 4,5 MB, por isso cada documento tem até 4 MB. Para aceitar arquivos maiores, o navegador teria que enviá-los direto a um serviço de arquivos. A fila de um PDF por vez vale em cada instância do servidor, e não no conjunto.
+
+## 28. Entrada só pelo AuthFlux
+
+O AuthFlux cuida de senha, cadastro e login social, por OAuth 2.0 com PKCE. A SArIA não guarda senhas nem envia e-mails.
+
+Uma conta que já existia só é ligada quando o AuthFlux informa que o e-mail foi confirmado. Sem isso, bastaria cadastrar o e-mail de outra pessoa para abrir os projetos dela. Quando alguém confirma o e-mail de uma conta criada sem confirmação, as sessões e chaves anteriores caem.
+
+O token do AuthFlux vale até 15 minutos. Quando ele vence, o próximo pedido o renova, e a recusa encerra as sessões e bloqueia as chaves do Claude. Assim, um bloqueio no AuthFlux leva até 15 minutos para valer aqui. A renovação também vence depois de um período sem uso, definido no AuthFlux: aí basta entrar de novo, e as chaves voltam a funcionar.
+
+Se o AuthFlux estiver fora do ar, quem já entrou continua e a SArIA tenta renovar a cada minuto. A alternativa, encerrar todos os acessos, faria uma falha curta interromper o trabalho de todos. Nesse período ninguém novo entra e um bloqueio não tem efeito.

@@ -1,50 +1,92 @@
 import { beforeEach, expect, test } from "vitest";
-import { auth, getActor } from "#src/lib/auth.js";
-import { memoryOutbox } from "#src/services/email/mailer.js";
-import { APP_URL, PASSWORD, authPost, cookieOf, lastLinkFor, resetDatabase, signedInUser } from "./helpers.js";
+import { actorOfKey, createAccessKey } from "#src/features/access-keys/service.js";
+import { getActor } from "#src/lib/auth.js";
+import { db } from "#src/lib/db.js";
+import { authPost, authflux, resetDatabase, signIn, signedInUser } from "./helpers.js";
 
 beforeEach(resetDatabase);
 
-const person = { name: "Ana", email: "ana@exemplo.com", password: PASSWORD };
+const ana = { name: "Ana", email: "ana@exemplo.com" };
 
-test("só entra depois de confirmar o e-mail", async () => {
-  expect((await authPost("/sign-up/email", person)).status).toBe(200);
-  expect((await authPost("/sign-in/email", person)).status).toBe(403);
+/** @param {string} cookie */
+const actorOf = (cookie) => getActor(new Headers({ cookie }));
+/** Deixa vencer o token do AuthFlux, como depois de 15 minutos. */
+const expireTokens = () => db().account.updateMany({ data: { accessTokenExpiresAt: new Date(0) } });
+/** @param {string} key */
+const byKey = (key) => actorOfKey(new Headers({ authorization: `Bearer ${key}` }));
 
-  const verified = await auth().handler(new Request(lastLinkFor(person.email)));
-  const actor = await getActor(new Headers({ cookie: cookieOf(verified) }));
-  expect(actor).toMatchObject({ name: "Ana", email: person.email });
-
-  expect((await authPost("/sign-in/email", person)).status).toBe(200);
+test("entra pelo AuthFlux e volta para a mesma conta", async () => {
+  const first = await signIn(ana);
+  expect(first.location).toMatch(/\/projetos$/);
+  const actor = await actorOf(first.cookie);
+  expect(actor).toMatchObject(ana);
+  const second = await signIn(ana);
+  expect(await actorOf(second.cookie)).toEqual(actor);
 });
 
-test("recusa senha curta e senha errada", async () => {
-  expect((await authPost("/sign-up/email", { ...person, password: "curta" })).status).toBe(400);
-  const { email } = await signedInUser("Bia");
-  expect((await authPost("/sign-in/email", { email, password: "outra-senha-qualquer" })).status).toBe(401);
+test("não existe mais entrada com senha", async () => {
+  expect((await authPost("/sign-up/email", { ...ana, password: "senha-bem-comprida" })).status).toBe(400);
+  expect((await authPost("/sign-in/email", { email: ana.email, password: "senha-bem-comprida" })).status).toBe(400);
 });
 
-test("trocar a senha encerra as sessões antigas", async () => {
-  const user = await signedInUser("Caio");
-  await authPost("/request-password-reset", { email: user.email, redirectTo: "/redefinir-senha" });
-
-  const callback = await auth().handler(new Request(lastLinkFor(user.email)));
-  const token = new URL(callback.headers.get("location") ?? "", APP_URL).searchParams.get("token");
-  const newPassword = "outra-senha-comprida";
-  expect((await authPost("/reset-password", { token, newPassword })).status).toBe(200);
-
-  expect(await getActor(new Headers({ cookie: user.cookie }))).toBeNull();
-  expect((await authPost("/sign-in/email", { email: user.email, password: PASSWORD })).status).toBe(401);
-  expect((await authPost("/sign-in/email", { email: user.email, password: newPassword })).status).toBe(200);
-  // O link vale uma vez só.
-  expect((await authPost("/reset-password", { token, newPassword })).status).toBe(400);
+test("os tokens do AuthFlux ficam cifrados no banco", async () => {
+  await signIn(ana);
+  const { accessToken, refreshToken } = await db().account.findFirstOrThrow();
+  for (const token of [accessToken, refreshToken]) expect(token).not.toMatch(/^[\da-f]{8}-/);
 });
 
-test("não revela se um e-mail tem conta", async () => {
-  const user = await signedInUser("Davi");
-  memoryOutbox.length = 0;
-  const known = await authPost("/request-password-reset", { email: user.email, redirectTo: "/redefinir-senha" });
-  const unknown = await authPost("/request-password-reset", { email: "x@exemplo.com", redirectTo: "/redefinir-senha" });
-  expect([known.status, await known.json()]).toEqual([unknown.status, await unknown.json()]);
-  expect(memoryOutbox).toHaveLength(1);
+test("conta que já existia só é ligada com e-mail confirmado", async () => {
+  const old = await db().user.create({ data: { ...ana, emailVerified: true } });
+  const { key } = await createAccessKey({ userId: old.id, ...ana }, { name: "Mac" });
+
+  const refused = await signIn(ana);
+  expect(refused.location).toContain("/entrar?error=account_not_linked");
+  expect(await actorOf(refused.cookie)).toBeNull();
+
+  const linked = await signIn({ ...ana, verified: true });
+  expect(await actorOf(linked.cookie)).toMatchObject({ userId: old.id });
+  expect(await byKey(key)).toMatchObject({ userId: old.id });
+});
+
+test("quem prova que é dono do e-mail derruba o acesso de quem o usou antes", async () => {
+  const before = await signIn(ana);
+  const actor = await actorOf(before.cookie);
+  if (!actor) throw new Error("sem sessão");
+  const { key } = await createAccessKey(actor, { name: "Outra pessoa" });
+
+  const owner = await signIn({ ...ana, verified: true });
+  expect(await actorOf(owner.cookie)).toMatchObject({ userId: actor.userId });
+  expect(await actorOf(before.cookie)).toBeNull();
+  await expect(byKey(key)).rejects.toThrow("UNAUTHENTICATED");
+});
+
+test("bloqueio no AuthFlux encerra a sessão e a chave do Claude", async () => {
+  const user = await signedInUser("Bia");
+  const { key } = await createAccessKey({ userId: user.id, name: "Bia", email: user.email }, { name: "Mac" });
+  authflux.blocked.add(user.email);
+  await expireTokens();
+  await expect(byKey(key)).rejects.toThrow("UNAUTHENTICATED");
+  expect(await actorOf(user.cookie)).toBeNull();
+  expect(await db().session.count()).toBe(0);
+});
+
+test("pedidos simultâneos renovam uma vez só", async () => {
+  const { cookie } = await signedInUser("Caio");
+  await expireTokens();
+  const actors = await Promise.all(Array.from({ length: 6 }, () => actorOf(cookie)));
+  expect(actors.every(Boolean)).toBe(true);
+  expect(authflux.state.renewals).toBe(1);
+  await expireTokens();
+  expect(await actorOf(cookie)).not.toBeNull();
+  expect(authflux.state.renewals).toBe(2);
+});
+
+test("com o AuthFlux fora do ar, quem já entrou continua", async () => {
+  const { cookie } = await signedInUser("Davi");
+  authflux.state.down = true;
+  await expireTokens();
+  expect(await actorOf(cookie)).not.toBeNull();
+  authflux.state.down = false;
+  await expireTokens();
+  expect(await actorOf(cookie)).not.toBeNull();
 });

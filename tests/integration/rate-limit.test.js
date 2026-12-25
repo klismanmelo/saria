@@ -10,14 +10,14 @@ beforeEach(resetDatabase);
 
 test("bloqueia tentativas seguidas de entrar", async () => {
   const attempt = async () => {
-    const signIn = request("/api/auth/sign-in/email", {
+    const signIn = request("/api/auth/sign-in/social", {
       method: "POST",
-      body: { email: "ana@exemplo.com", password: "tentativa-errada" },
+      body: { provider: "authflux" },
     });
     signIn.headers.set("x-forwarded-for", "203.0.113.7");
     return (await auth().handler(signIn)).status;
   };
   const statuses = [];
-  for (let i = 0; i < 6; i++) statuses.push(await attempt());
-  expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
+  for (let i = 0; i < 11; i++) statuses.push(await attempt());
+  expect(statuses).toEqual([...Array(10).fill(200), 429]);
 });

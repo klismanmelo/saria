@@ -31,7 +31,7 @@ test.each([
   ["src/features/projects/service.js", "#src/app/layout.jsx"],
   ["src/app/api/projects/route.js", "#src/lib/db.js"],
   ["src/components/ui/button.jsx", "#src/features/projects/service.js"],
-  ["src/services/email/mailer.js", "#src/features/projects/service.js"],
+  ["src/services/ai/client.js", "#src/features/projects/service.js"],
 ])("%s não pode importar %s", async (filePath, source) => {
   const rules = await rulesBrokenBy(filePath, `import * as x from "${source}";\nexport default x;\n`);
   expect(rules).toContain("no-restricted-imports");

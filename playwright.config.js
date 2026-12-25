@@ -5,6 +5,7 @@ if (!process.env.DATABASE_URL && existsSync(".env")) process.loadEnvFile(".env")
 
 const PORT = 3100;
 const FAKE_AI_PORT = 3101;
+const FAKE_AUTHFLUX_PORT = 3102;
 const APP_URL = `http://localhost:${PORT}`;
 const database = new URL(process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL ?? "");
 if (!database.pathname.endsWith("_e2e")) database.pathname += "_e2e";
@@ -29,15 +30,21 @@ export default defineConfig({
       env: { FAKE_AI_PORT: String(FAKE_AI_PORT) },
     },
     {
-      // Testa a versão de produção, contra banco e SMTP reais.
+      command: "node tests/e2e/fake-authflux.js",
+      port: FAKE_AUTHFLUX_PORT,
+      env: { FAKE_AUTHFLUX_PORT: String(FAKE_AUTHFLUX_PORT) },
+    },
+    {
+      // Testa a versão de produção, contra um banco real.
       command: `npx prisma migrate deploy && npx next start -p ${PORT}`,
       url: `${APP_URL}/entrar`,
       env: {
         DATABASE_URL: database.toString(),
         APP_URL,
         BETTER_AUTH_SECRET: "segredo-usado-somente-nos-testes-automaticos",
-        SMTP_URL: process.env.SMTP_URL ?? "smtp://localhost:1025",
-        EMAIL_FROM: "SArIA <teste@saria.local>",
+        AUTHFLUX_URL: `http://127.0.0.1:${FAKE_AUTHFLUX_PORT}`,
+        AUTHFLUX_CLIENT_ID: "saria",
+        AUTHFLUX_CLIENT_SECRET: "segredo-de-teste",
         AUTH_RATE_LIMIT: "false",
         ANTHROPIC_API_KEY: "chave-de-teste",
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE_AI_PORT}`,

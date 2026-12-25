@@ -15,15 +15,20 @@ docker compose up -d --wait
 npm run db:deploy
 ```
 
-Gere um segredo com `openssl rand -base64 32` e cole em `BETTER_AUTH_SECRET`, no arquivo `.env`. Depois:
+Preencha o `.env`:
+
+1. Gere um segredo com `openssl rand -base64 32` e cole em `BETTER_AUTH_SECRET`.
+2. No painel do AuthFlux, crie uma aplicação com o endereço de retorno `http://localhost:3000/api/auth/callback/authflux`. Cole o Client ID em `AUTHFLUX_CLIENT_ID` e o Client Secret em `AUTHFLUX_CLIENT_SECRET`.
+
+Depois:
 
 ```sh
 npm run dev
 ```
 
-Abra <http://localhost:3000> e crie uma conta. As mensagens de confirmação e de recuperação de senha não saem do computador: elas aparecem em <http://localhost:8025>.
+Abra <http://localhost:3000> e entre pelo AuthFlux, onde também se cria a conta. Quem já tinha conta na SArIA mantém os projetos se entrar com o mesmo e-mail pelo Google ou GitHub, porque o AuthFlux só confirma o e-mail nesses casos.
 
-Se outro projeto já usa as portas 5432, 1025 ou 8025, troque-as no `.env`: `POSTGRES_PORT`, `MAIL_SMTP_PORT` e `MAIL_WEB_PORT`, junto com os endereços em `DATABASE_URL` e `SMTP_URL`.
+Se outro projeto já usa a porta 5432, troque `POSTGRES_PORT` no `.env`, junto com o endereço em `DATABASE_URL`.
 
 ### Ligar a IA
 
@@ -67,7 +72,7 @@ Os testes precisam do `docker compose` em execução e usam bancos próprios (`s
 | --- | --- |
 | `src/domain` | Regras puras: só importa o próprio domínio e Zod |
 | `src/features` | Casos de uso e telas de cada área. Só `repository.js` fala com o banco |
-| `src/services` | Integrações externas, como e-mail e a API da Anthropic |
+| `src/services` | Integrações externas, como a API da Anthropic |
 | `src/components/ui` | Componentes base, sem regra de negócio |
 | `src/lib` | Banco, autenticação, ambiente e utilitários |
 | `src/app` | Rotas e páginas do Next.js, sem regra de negócio |
@@ -125,8 +130,8 @@ A SArIA é publicada na Vercel, com o PostgreSQL no Neon. Cada mudança na `main
 | --- | --- |
 | `DATABASE_URL` e `DATABASE_URL_UNPOOLED` | Criadas pela integração do Neon |
 | `BETTER_AUTH_SECRET` | Gere com `openssl rand -base64 32`. Não reaproveite o do seu computador |
-| `SMTP_URL` | Servidor de e-mail, como `smtps://usuario:senha@servidor:465`. Caracteres especiais do usuário e da senha vão codificados: `@` vira `%40` |
-| `EMAIL_FROM` | Remetente, como `SArIA <endereco@exemplo.com>` |
+| `AUTHFLUX_URL` | Endereço do AuthFlux, como `https://authflux.vercel.app` |
+| `AUTHFLUX_CLIENT_ID` e `AUTHFLUX_CLIENT_SECRET` | Da aplicação criada no painel do AuthFlux, com o retorno `https://<endereço da SArIA>/api/auth/callback/authflux` |
 | `ANTHROPIC_API_KEY` | Opcional. Liga o chat |
 | `APP_URL` | Só com domínio próprio. Sem ela, vale o endereço de produção da Vercel |
 
