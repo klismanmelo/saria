@@ -1,14 +1,15 @@
 import next from "@next/eslint-plugin-next";
 import hooks from "eslint-plugin-react-hooks";
 
-/** @param {string[]} files @param {{group: string[], message: string}[]} patterns */
+// Os padrões usam "regex" porque em "group" um "#" inicial é lido como comentário.
+/** @param {string[]} files @param {{regex: string, message: string}[]} patterns */
 const limit = (files, patterns) => ({
   files,
   rules: { "no-restricted-imports": ["error", { patterns }] },
 });
 
 const prismaAndAi = {
-  group: ["@prisma/*", "#src/generated/*", "#src/lib/db.js", "@anthropic-ai/*"],
+  regex: "^(@prisma/|@anthropic-ai/|#src/generated/|#src/lib/db\\.js$)",
   message: "Use um serviço da feature. Só repositórios e a camada lib falam com o banco.",
 };
 
@@ -37,16 +38,16 @@ export default [
     { regex: "^\\.\\./\\.\\./", message: "O domínio não importa nada de fora dele." },
   ]),
   limit(["src/services/**/*.js"], [
-    { group: ["#src/features/*", "#src/app/*"], message: "Serviços não conhecem features nem rotas." },
+    { regex: "^#src/(features|app)/", message: "Serviços não conhecem features nem rotas." },
   ]),
   limit(["src/components/**/*.{js,jsx}"], [
-    { group: ["#src/features/*", "#src/app/*"], message: "Componentes base não conhecem features." },
+    { regex: "^#src/(features|app)/", message: "Componentes base não conhecem features." },
     prismaAndAi,
   ]),
   limit(["src/app/**/*.{js,jsx}"], [prismaAndAi]),
   {
     ...limit(["src/features/**/*.{js,jsx}"], [
-      { group: ["#src/app/*"], message: "Features não importam rotas." },
+      { regex: "^#src/app/", message: "Features não importam rotas." },
       prismaAndAi,
     ]),
     ignores: ["src/features/**/repository.js"],
