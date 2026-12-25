@@ -11,7 +11,7 @@ const normalize = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLower
 
 const itemClass = "block truncate rounded-control px-2 py-1.5 hover:bg-raised";
 
-export function SidebarContent({ projects, user, theme, searchRef, onNavigate }) {
+export function SidebarContent({ projects, diagrams, user, theme, searchRef, onNavigate }) {
   const [query, setQuery] = useState("");
   const pathname = usePathname();
   const active = projects.filter((project) => !project.archivedAt);
@@ -41,16 +41,32 @@ export function SidebarContent({ projects, user, theme, searchRef, onNavigate })
           {shown.map((project) => {
             const href = `/projetos/${project.id}`;
             const current = pathname.startsWith(href);
+            const inside = current ? diagrams.filter((diagram) => diagram.projectId === project.id) : [];
             return (
               <li key={project.id}>
                 <Link
                   href={href}
                   onClick={onNavigate}
-                  aria-current={current ? "page" : undefined}
+                  aria-current={pathname === href ? "page" : current ? "true" : undefined}
                   className={cn(itemClass, current && "bg-raised shadow-[inset_3px_0_0_var(--accent)]")}
                 >
                   {project.name}
                 </Link>
+                {inside.length > 0 && (
+                  <ul aria-label={t.diagram.title} className="my-1 ml-3 grid gap-0.5 border-l border-line pl-2">
+                    {inside.map((diagram) => {
+                      const diagramHref = `${href}/diagramas/${diagram.id}`;
+                      const open = pathname === diagramHref;
+                      return (
+                        <li key={diagram.id}>
+                          <Link href={diagramHref} onClick={onNavigate} aria-current={open ? "page" : undefined} className={cn(itemClass, "py-1", open ? "font-medium text-accent-ink" : "text-ink-soft hover:text-ink")}>
+                            {diagram.name}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </li>
             );
           })}

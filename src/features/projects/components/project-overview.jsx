@@ -6,7 +6,7 @@ import { DateTime } from "#src/components/ui/date-time.jsx";
 import { can } from "#src/domain/projects/permissions.js";
 import { t } from "#src/messages/pt-br.js";
 
-export function ProjectOverview({ project, activity }) {
+export function ProjectOverview({ project, activity, children }) {
   const editable = can(project.role, "project.update");
   const settingsHref = `/projetos/${project.id}/configuracoes`;
   return (
@@ -20,7 +20,7 @@ export function ProjectOverview({ project, activity }) {
         )}
       </div>
       <div className="mt-8 grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="grid max-w-2xl gap-10">
+        <div className="grid min-w-0 max-w-3xl gap-10">
           <section>
             <h2 className="text-heading">{t.project.description}</h2>
             <p className="mt-2 break-words whitespace-pre-line">
@@ -32,6 +32,7 @@ export function ProjectOverview({ project, activity }) {
               </Link>
             )}
           </section>
+          {children}
           <section>
             <h2 className="text-heading">{t.project.activity}</h2>
             <ol className="mt-3 border-l border-line">

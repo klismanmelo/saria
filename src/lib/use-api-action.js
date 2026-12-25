@@ -7,10 +7,10 @@ import { ApiError, api } from "#src/lib/api-client.js";
 import { errorMessage } from "#src/messages/pt-br.js";
 
 /**
- * Chama a API de projetos, atualiza a tela e avisa o resultado.
+ * Chama a API, atualiza a tela e avisa o resultado.
  * Devolve os dados, ou `undefined` se falhou.
  */
-export function useProjectAction() {
+export function useApiAction() {
   const router = useRouter();
   const toast = useToast();
   const [pending, setPending] = useState(false);
@@ -19,7 +19,7 @@ export function useProjectAction() {
 
   /**
    * @param {string} path
-   * @param {{ method: string, body: unknown, success: string, goTo?: (data: any) => string }} options
+   * @param {{ method: string, body?: unknown, success?: string, goTo?: (data: any) => string }} options
    */
   async function run(path, { method, body, success, goTo }) {
     setPending(true);
@@ -30,7 +30,7 @@ export function useProjectAction() {
         if (goTo) router.push(goTo(data));
         router.refresh();
       });
-      toast(success);
+      if (success) toast(success);
       return data ?? {};
     } catch (error) {
       const known = error instanceof ApiError ? error : new ApiError("UNEXPECTED");

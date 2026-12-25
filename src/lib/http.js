@@ -12,7 +12,15 @@ const STATUS = {
   INVALID_INPUT: 400,
   PROJECT_NOT_FOUND: 404,
   PROJECT_CONFIRMATION_MISMATCH: 422,
+  DIAGRAM_NOT_FOUND: 404,
+  DIAGRAM_CONFLICT: 409,
+  DIAGRAM_INVALID: 422,
+  VERSION_NOT_FOUND: 404,
+  PAYLOAD_TOO_LARGE: 413,
 };
+
+/** Cobre com folga o maior diagrama aceito em uso normal. */
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** Único lugar que transforma erro em resposta HTTP. @param {unknown} error */
 export function errorResponse(error) {
@@ -37,8 +45,15 @@ function assertSameOrigin(request) {
 
 /** @param {Request} request */
 export async function readJson(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_BODY_BYTES) throw new DomainError("PAYLOAD_TOO_LARGE");
+    chunks.push(chunk);
+  }
   try {
-    return await request.json();
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     throw new DomainError("INVALID_INPUT");
   }

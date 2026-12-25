@@ -2,7 +2,7 @@
 
 Software, Architecture, IA: plataforma para projetar, compreender, documentar e simular sistemas.
 
-Hoje o projeto está na Fase 1 (fundação): contas, projetos, permissões e a área de trabalho. O editor de diagramas, a IA, os documentos e a simulação chegam nas próximas fases. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
+Hoje o projeto está na Fase 2: contas, projetos, permissões e o editor visual, com fluxograma, arquitetura, infraestrutura, mapa mental e sequência. A IA, os documentos e a simulação chegam nas próximas fases. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
 
 ## Instalar e abrir
 
@@ -49,6 +49,18 @@ Os testes precisam do `docker compose` em execução e usam bancos próprios (`s
 | `src/messages` | Textos da interface |
 
 O ESLint reprova importações que atravessam esses limites, e `tests/unit/architecture.test.js` confere se a regra continua valendo. Os componentes podem ser vistos em `/design-system`, com a sessão aberta.
+
+### Editor de diagramas
+
+O diagrama é um modelo, e toda mudança é uma lista de operações validadas (`src/domain/diagrams/operations.js`). A tela, o desfazer, o salvamento e o servidor usam as mesmas operações.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/domain/diagrams/types.js` | Registro dos tipos. Um tipo novo começa aqui, com os textos em `src/messages` |
+| `src/domain/diagrams/rules.js` | O que torna um diagrama válido |
+| `src/domain/diagrams/geometry.js` e `sequence.js` | Formas, rotas e posições, usadas pela tela e pela exportação |
+| `src/features/diagrams/editor` | Tela, estado, comandos e salvamento automático |
+| `src/features/diagrams/svg.js` | Desenho exportado em SVG, base do PNG |
 
 ## Colocar em produção
 

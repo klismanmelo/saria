@@ -27,7 +27,7 @@ import {
  * @param {string} projectId
  * @param {import("#src/domain/projects/permissions.js").Action} action
  */
-async function authorize(actor, projectId, action) {
+export async function authorizeProject(actor, projectId, action) {
   const validId = z.uuid().safeParse(projectId).success;
   const project = validId ? await findProjectFor(projectId, actor.userId) : null;
   if (!project) throw new DomainError("PROJECT_NOT_FOUND");
@@ -39,11 +39,11 @@ async function authorize(actor, projectId, action) {
 export const listProjects = (actor) => listProjectsOf(actor.userId);
 
 /** @param {Actor} actor @param {string} projectId */
-export const getProject = (actor, projectId) => authorize(actor, projectId, "project.view");
+export const getProject = (actor, projectId) => authorizeProject(actor, projectId, "project.view");
 
 /** @param {Actor} actor @param {string} projectId */
 export async function getProjectActivity(actor, projectId) {
-  await authorize(actor, projectId, "project.view");
+  await authorizeProject(actor, projectId, "project.view");
   return listProjectActivity(projectId, actor.userId);
 }
 
@@ -53,16 +53,16 @@ export const createProject = async (actor, input) =>
 
 /** @param {Actor} actor @param {string} projectId @param {unknown} input */
 export async function updateProject(actor, projectId, input) {
-  const project = await authorize(actor, projectId, "project.update");
+  const project = await authorizeProject(actor, projectId, "project.update");
   const { changes, events } = planProjectUpdate(project, updateProjectSchema.parse(input), new Date());
   if (events.length === 0) return project;
   await saveProjectUpdate(projectId, actor.userId, changes, events);
-  return authorize(actor, projectId, "project.view");
+  return authorizeProject(actor, projectId, "project.view");
 }
 
 /** @param {Actor} actor @param {string} projectId @param {unknown} input */
 export async function deleteProject(actor, projectId, input) {
-  const project = await authorize(actor, projectId, "project.delete");
+  const project = await authorizeProject(actor, projectId, "project.delete");
   assertDeleteConfirmation(project.name, deleteProjectSchema.parse(input).confirmName);
   await removeProject(projectId, actor.userId);
 }

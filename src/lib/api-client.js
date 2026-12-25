@@ -8,12 +8,13 @@ export class ApiError extends Error {
   }
 }
 
-/** @param {string} path @param {{ method?: string, body?: unknown }} [options] */
-export async function api(path, { method = "GET", body } = {}) {
+/** @param {string} path @param {{ method?: string, body?: unknown, keepalive?: boolean }} [options] */
+export async function api(path, { method = "GET", body, keepalive } = {}) {
   let response;
   try {
     response = await fetch(path, {
       method,
+      keepalive,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
