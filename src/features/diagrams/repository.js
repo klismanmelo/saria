@@ -1,0 +1,161 @@
+import { db } from "#src/lib/db.js";
+
+/** Toda consulta exige o projeto e quem pede, mesmo depois da autorização. */
+
+/** @typedef {import("#src/domain/diagrams/schema.js").Diagram} Diagram */
+/** @typedef {{ projectId: string, diagramId: string, userId: string }} Scope */
+/** @typedef {import("#src/generated/prisma/client.ts").VersionReason} VersionReason */
+
+const AUTO_VERSIONS_KEPT = 50;
+
+const summaryFields = /** @type {const} */ ({
+  id: true,
+  projectId: true,
+  name: true,
+  type: true,
+  revision: true,
+  createdAt: true,
+  updatedAt: true,
+});
+const versionFields = /** @type {const} */ ({
+  id: true,
+  reason: true,
+  name: true,
+  revision: true,
+  createdAt: true,
+  author: { select: { name: true } },
+});
+
+/** @param {string} userId */
+const memberOf = (userId) => ({ members: { some: { userId } } });
+/** @param {Scope} scope */
+const scoped = ({ projectId, diagramId, userId }) => ({ id: diagramId, projectId, project: memberOf(userId) });
+
+/** Todos os diagramas que a pessoa alcança, para a navegação. @param {string} userId */
+export const listDiagramNamesOf = (userId) =>
+  db().diagram.findMany({
+    where: { project: { ...memberOf(userId), archivedAt: null } },
+    select: { id: true, projectId: true, name: true, type: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+/** @param {string} projectId @param {string} userId */
+export const listDiagramsFor = (projectId, userId) =>
+  db().diagram.findMany({
+    where: { projectId, project: memberOf(userId) },
+    select: summaryFields,
+    orderBy: { updatedAt: "desc" },
+  });
+
+/** @param {Scope} scope */
+export const findDiagramSummary = (scope) => db().diagram.findFirst({ where: scoped(scope), select: summaryFields });
+
+/** @param {Scope} scope */
+export async function findDiagram(scope) {
+  const row = await db().diagram.findFirst({
+    where: scoped(scope),
+    select: { ...summaryFields, content: true, lastSaveId: true },
+  });
+  return row && { ...row, content: /** @type {Diagram} */ (/** @type {unknown} */ (row.content)) };
+}
+
+/**
+ * @param {string} projectId @param {string} userId
+ * @param {{ name: string, type: string, content: Diagram }} data
+ */
+export const insertDiagram = (projectId, userId, data) =>
+  db().$transaction(async (tx) => {
+    const diagram = await tx.diagram.create({ data: { ...data, projectId }, select: summaryFields });
+    await tx.activityEvent.create({
+      data: { projectId, actorId: userId, type: "diagram.created", data: { name: data.name } },
+    });
+    return diagram;
+  });
+
+/** @param {Scope} scope @param {string} from @param {string} to */
+export const renameDiagramRow = (scope, from, to) =>
+  db().$transaction([
+    db().diagram.update({ where: scoped(scope), data: { name: to } }),
+    db().activityEvent.create({
+      data: { projectId: scope.projectId, actorId: scope.userId, type: "diagram.renamed", data: { from, to } },
+    }),
+  ]);
+
+/** @param {Scope} scope @param {string} name */
+export const removeDiagram = (scope, name) =>
+  db().$transaction([
+    db().diagram.delete({ where: scoped(scope) }),
+    db().activityEvent.create({
+      data: { projectId: scope.projectId, actorId: scope.userId, type: "diagram.deleted", data: { name } },
+    }),
+  ]);
+
+/**
+ * Troca o conteúdo se a revisão ainda for a lida. Devolve `false` em conflito.
+ * `snapshot` guarda o conteúdo anterior como versão, na mesma transação.
+ * @param {Scope} scope
+ * @param {{ revision: number, content: Diagram, saveId?: string, snapshot?: { reason: VersionReason, content: Diagram }, event?: string }} change
+ */
+export const replaceContent = (scope, { revision, content, saveId, snapshot, event }) =>
+  db().$transaction(async (tx) => {
+    const { count } = await tx.diagram.updateMany({
+      where: { ...scoped(scope), revision },
+      data: { content, revision: revision + 1, lastSaveId: saveId ?? null },
+    });
+    if (count === 0) return false;
+    if (snapshot) {
+      await tx.diagramVersion.create({ data: { ...versionOwner(scope), ...snapshot, revision } });
+      if (snapshot.reason === "AUTO") await pruneAutoVersions(tx, scope.diagramId);
+    }
+    if (event) {
+      const diagram = await tx.diagram.findUniqueOrThrow({ where: { id: scope.diagramId }, select: { name: true } });
+      await tx.activityEvent.create({
+        data: { projectId: scope.projectId, actorId: scope.userId, type: event, data: diagram },
+      });
+    }
+    return true;
+  });
+
+/** @param {Scope} scope */
+const versionOwner = ({ projectId, diagramId, userId }) => ({ projectId, diagramId, authorId: userId });
+
+/** @param {import("#src/generated/prisma/client.ts").Prisma.TransactionClient} tx @param {string} diagramId */
+async function pruneAutoVersions(tx, diagramId) {
+  const old = await tx.diagramVersion.findMany({
+    where: { diagramId, reason: "AUTO" },
+    orderBy: { createdAt: "desc" },
+    skip: AUTO_VERSIONS_KEPT,
+    select: { id: true },
+  });
+  if (old.length) await tx.diagramVersion.deleteMany({ where: { id: { in: old.map(({ id }) => id) } } });
+}
+
+/** @param {Scope} scope @param {{ name: string, revision: number, content: Diagram }} data */
+export const insertVersion = (scope, data) =>
+  db().diagramVersion.create({ data: { ...versionOwner(scope), ...data, reason: "MANUAL" }, select: versionFields });
+
+/** @param {Scope} scope */
+export const listVersionsFor = (scope) =>
+  db().diagramVersion.findMany({
+    where: { diagram: scoped(scope) },
+    select: versionFields,
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+
+/** @param {Scope} scope */
+export const findLastVersion = (scope) =>
+  db().diagramVersion.findFirst({
+    where: { diagram: scoped(scope) },
+    select: { createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+
+/** @param {Scope} scope @param {string} versionId */
+export async function findVersion(scope, versionId) {
+  const row = await db().diagramVersion.findFirst({
+    where: { id: versionId, diagram: scoped(scope) },
+    select: { ...versionFields, content: true },
+  });
+  return row && { ...row, content: /** @type {Diagram} */ (/** @type {unknown} */ (row.content)) };
+}

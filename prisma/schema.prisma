@@ -23,6 +23,7 @@ model User {
   accounts    Account[]
   memberships ProjectMember[]
   activities  ActivityEvent[]
+  versions    DiagramVersion[]
 
   @@map("user")
 }
@@ -104,6 +105,7 @@ model Project {
 
   members    ProjectMember[]
   activities ActivityEvent[]
+  diagrams   Diagram[]
 
   @@map("project")
 }
@@ -135,4 +137,47 @@ model ActivityEvent {
 
   @@index([projectId, createdAt(sort: Desc)])
   @@map("activity_event")
+}
+
+model Diagram {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @db.Uuid
+  name       String
+  type       String
+  content    Json
+  /// Aumenta a cada gravação. Gravar exige a revisão lida.
+  revision   Int      @default(1)
+  lastSaveId String?  @db.Uuid
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions DiagramVersion[]
+
+  @@index([projectId, updatedAt(sort: Desc)])
+  @@map("diagram")
+}
+
+enum VersionReason {
+  AUTO
+  MANUAL
+  RESTORE
+}
+
+model DiagramVersion {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  projectId String        @db.Uuid
+  diagramId String        @db.Uuid
+  authorId  String?       @db.Uuid
+  reason    VersionReason
+  name      String?
+  revision  Int
+  content   Json
+  createdAt DateTime      @default(now())
+
+  diagram Diagram @relation(fields: [diagramId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([diagramId, createdAt(sort: Desc)])
+  @@map("diagram_version")
 }

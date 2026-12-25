@@ -21,5 +21,10 @@ export class DomainError extends Error {
  *   | "FORBIDDEN_ORIGIN"
  *   | "INVALID_INPUT"
  *   | "PROJECT_NOT_FOUND"
- *   | "PROJECT_CONFIRMATION_MISMATCH"} ErrorCode
+ *   | "PROJECT_CONFIRMATION_MISMATCH"
+ *   | "DIAGRAM_NOT_FOUND"
+ *   | "DIAGRAM_CONFLICT"
+ *   | "DIAGRAM_INVALID"
+ *   | "VERSION_NOT_FOUND"
+ *   | "PAYLOAD_TOO_LARGE"} ErrorCode
  */
