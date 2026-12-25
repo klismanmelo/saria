@@ -1,0 +1,96 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "tailwindcss";
+
+/*
+ * Tokens da SArIA. Os componentes usam só estes nomes, nunca cores diretas.
+ * A referência visual é a mesa de desenho: superfícies azul da prússia,
+ * lápis âmbar para a ação principal e cores próprias para cada tipo de mudança.
+ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #13202b;
+  --panel: #1a2a37;
+  --raised: #233646;
+  --line: #34495a;
+  --control: #6b8496;
+  --ink: #e8eff3;
+  --ink-soft: #a9bac6;
+  --accent: #f2b84b;
+  --accent-strong: #ffca68;
+  --on-accent: #13202b;
+  --accent-ink: #f2b84b;
+  --created: #74d3a0;
+  --changed: #86bdff;
+  --removed: #ff9c8f;
+  --danger: #c8402f;
+  --on-danger: #ffffff;
+  --shadow: 0 12px 32px rgb(5 12 18 / 0.5);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #e8eef1;
+  --panel: #f7fafb;
+  --raised: #ffffff;
+  --line: #c3d0d8;
+  --control: #6a7f8d;
+  --ink: #13202b;
+  --ink-soft: #465966;
+  --accent: #f2b84b;
+  --accent-strong: #e5a62f;
+  --on-accent: #13202b;
+  --accent-ink: #7a4f00;
+  --created: #11693c;
+  --changed: #1b57a6;
+  --removed: #b02a1a;
+  --danger: #b83626;
+  --on-danger: #ffffff;
+  --shadow: 0 12px 32px rgb(19 32 43 / 0.18);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-created: var(--created);
+  --color-changed: var(--changed);
+  --color-removed: var(--removed);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --shadow-float: var(--shadow);
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.2;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.35;
+}
+
+@layer base {
+  html { font-family: var(--font-sans); background: var(--canvas); color: var(--ink); }
+  body { font-size: 0.9375rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2 { font-stretch: 115%; font-weight: 600; text-wrap: balance; }
+  button, [role="menuitem"] { cursor: pointer; }
+  :disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+}
+
+@utility sheet {
+  /* Papel de desenho: usado só na área de trabalho. */
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
