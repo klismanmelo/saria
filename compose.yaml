@@ -5,7 +5,7 @@ services:
       POSTGRES_USER: saria
       POSTGRES_PASSWORD: saria
       POSTGRES_DB: saria
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
     volumes: ["saria-postgres:/var/lib/postgresql"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U saria"]
