@@ -23,6 +23,8 @@ npm run dev
 
 Abra <http://localhost:3000> e crie uma conta. As mensagens de confirmação e de recuperação de senha não saem do computador: elas aparecem em <http://localhost:8025>.
 
+Se outro projeto já usa as portas 5432, 1025 ou 8025, troque-as no `.env`: `POSTGRES_PORT`, `MAIL_SMTP_PORT` e `MAIL_WEB_PORT`, junto com os endereços em `DATABASE_URL` e `SMTP_URL`.
+
 ### Ligar a IA
 
 Sem chave, tudo funciona menos o chat. Para ligar, crie uma chave em <https://platform.claude.com>, cole em `ANTHROPIC_API_KEY`, no `.env`, e abra a aplicação de novo. A chave fica só no servidor, e o uso é cobrado na conta dona dela.
