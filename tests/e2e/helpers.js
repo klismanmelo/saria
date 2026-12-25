@@ -48,6 +48,8 @@ export async function createProject(page, name, description = "") {
 
 /** Verificação automática de WCAG 2.1 AA. */
 export async function expectAccessible(page) {
+  // Ao navegar, o Next.js troca o conteúdo e o título chega instantes depois.
+  await expect(page).toHaveTitle(/SArIA/);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
