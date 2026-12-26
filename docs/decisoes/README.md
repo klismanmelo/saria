@@ -141,3 +141,21 @@ Uma conta que já existia só é ligada quando o AuthFlux informa que o e-mail f
 O token do AuthFlux vale até 15 minutos. Quando ele vence, o próximo pedido o renova, e a recusa encerra as sessões e bloqueia as chaves do Claude. Assim, um bloqueio no AuthFlux leva até 15 minutos para valer aqui. A renovação também vence depois de um período sem uso, definido no AuthFlux: aí basta entrar de novo, e as chaves voltam a funcionar.
 
 Se o AuthFlux estiver fora do ar, quem já entrou continua e a SArIA tenta renovar a cada minuto. A alternativa, encerrar todos os acessos, faria uma falha curta interromper o trabalho de todos. Nesse período ninguém novo entra e um bloqueio não tem efeito.
+
+## 29. Simulação por regras escritas como dados
+
+Uma regra é um campo, uma comparação e um valor, escolhidos de uma lista fechada. Não há fórmulas digitadas nem código, então nada do que a pessoa escreve é executado. O motor é uma função pura, sem relógio, sorteio ou rede, e para em 1.000 passos. Um valor vazio ou de outro tipo não é convertido em silêncio: o passo falha e diz por quê.
+
+Ficam de fora caminhos paralelos, tempo, probabilidade, chamadas a sistemas reais e a execução de um diagrama dentro de outro.
+
+## 30. A condição mora na conexão
+
+O planejamento guardava as condições na etapa. Elas ficaram na conexão, porque assim acompanham o caminho quando ele é religado, copiado ou removido, e o desfazer, as versões e as propostas da IA já funcionam. A pessoa edita tudo em um lugar só, nas regras da etapa.
+
+## 31. O servidor simula e guarda uma cópia do fluxo
+
+A execução usa o fluxo salvo e registra uma cópia dele, para que um resultado antigo continue explicável depois de o desenho mudar. Ficam as 50 execuções mais recentes por diagrama e até 30 cenários.
+
+## 32. A IA propõe regras, e o motor decide
+
+As regras da IA passam pela mesma revisão, item por item. Para falar de um resultado, ela precisa simular ou ler uma simulação feita. A ferramenta de propor regras não usa o modo estrito da API, que limita a complexidade somada dos formatos: o servidor confere e devolve os erros para ela corrigir.

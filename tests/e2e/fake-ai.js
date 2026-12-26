@@ -40,6 +40,23 @@ function changes(content) {
   };
 }
 
+function rules(content) {
+  const text = content.map((block) => block.text ?? "").join("\n");
+  const diagram = JSON.parse(text.match(/<diagrama_aberto>(.*)<\/diagrama_aberto>/)[1]);
+  const idOf = (label) => diagram.nodes.find((item) => item.label === label).id;
+  const none = { kind: "none", value: "" };
+  const between = (source, target) => diagram.edges.find((item) => item.source === idOf(source) && item.target === idOf(target)).id;
+  return {
+    diagram_id: diagram.id,
+    summary: "O início pede a idade, e só maiores de 18 seguem para a confirmação.",
+    nodes: [{ id: idOf("Início"), inputs: [{ name: "idade", type: "number", required: true }], validations: [], transforms: [] }],
+    edges: [{
+      id: between("Dados válidos?", "Enviar confirmação"), on: "success", order: 0, match: "all",
+      conditions: [{ field: "idade", op: "gte", value: { kind: "number", value: "18" }, up_to: none }],
+    }],
+  };
+}
+
 await startFakeAnthropic(({ messages }) => {
   const { content } = messages.at(-1);
   const request = content.at(-1).text ?? "";
@@ -50,6 +67,7 @@ await startFakeAnthropic(({ messages }) => {
   if (request.startsWith("Consulte")) return { tools: [{ name: "search_documents", input: { query: "prazo de estorno", document_id: "" } }] };
   if (request.startsWith("Crie")) return { tools: [{ name: "propose_new_diagram", input: signUpFlow }] };
   if (request.startsWith("Mude")) return { tools: [{ name: "propose_diagram_changes", input: changes(content) }] };
+  if (request.startsWith("Defina")) return { tools: [{ name: "propose_simulation_rules", input: rules(content) }] };
   if (request.startsWith("Escreva muito")) return { text: "Uma resposta bem longa. ".repeat(400), delay: 30 };
   if (request.startsWith("Falhe")) return { status: 500 };
   return {

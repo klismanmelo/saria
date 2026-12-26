@@ -29,6 +29,8 @@ model User {
   suggestions   Suggestion[]
   documents     ProjectDocument[]
   aiUsage       AiUsage[]
+  simulations   Simulation[]
+  executions    SimulationExecution[]
 
   @@map("user")
 }
@@ -116,6 +118,8 @@ model Project {
   conversations Conversation[]
   suggestions   Suggestion[]
   aiUsage       AiUsage[]
+  simulations   Simulation[]
+  executions    SimulationExecution[]
 
   @@map("project")
 }
@@ -161,9 +165,11 @@ model Diagram {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project     Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   versions    DiagramVersion[]
   suggestions Suggestion[]
+  simulations Simulation[]
+  executions  SimulationExecution[]
 
   @@index([projectId, updatedAt(sort: Desc)])
   @@map("diagram")
@@ -268,10 +274,10 @@ model DocumentFile {
 
 /// Trecho do documento. Em ordem, os trechos formam o texto inteiro.
 model DocumentChunk {
-  documentId String  @db.Uuid
+  documentId String                   @db.Uuid
   /// Começa em 1.
   position   Int
-  projectId  String  @db.Uuid
+  projectId  String                   @db.Uuid
   page       Int?
   section    String?
   text       String
@@ -419,4 +425,56 @@ model AccessKey {
 
   @@index([userId])
   @@map("access_key")
+}
+
+/// Cenário salvo de um fluxograma: entradas e etapas que devem falhar.
+model Simulation {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  projectId String   @db.Uuid
+  diagramId String   @db.Uuid
+  authorId  String?  @db.Uuid
+  name      String
+  inputs    Json
+  failures  Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  diagram Diagram @relation(fields: [diagramId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([diagramId, name])
+  @@map("simulation")
+}
+
+enum SimulationOutcome {
+  COMPLETED
+  FAILED
+  /// Passou do limite de passos.
+  STOPPED
+}
+
+/// Uma execução, com a cópia do fluxo: mudar o diagrama não altera resultados antigos.
+model SimulationExecution {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  projectId     String            @db.Uuid
+  diagramId     String            @db.Uuid
+  authorId      String?           @db.Uuid
+  /// Nome do cenário usado, se houve um.
+  scenario      String?
+  revision      Int
+  engineVersion Int
+  flow          Json
+  failures      Json
+  outcome       SimulationOutcome
+  /// Entradas, passos e valores finais. São sempre lidos juntos.
+  result        Json
+  createdAt     DateTime          @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  diagram Diagram @relation(fields: [diagramId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([diagramId, createdAt(sort: Desc)])
+  @@map("simulation_execution")
 }

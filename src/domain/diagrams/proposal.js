@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sameContent } from "../same.js";
 import { reject } from "./rules.js";
 import { nextOrder, orderedMessages } from "./sequence.js";
 import { DIAGRAM_TYPES, TYPES, kindOf } from "./types.js";
@@ -305,16 +306,14 @@ export function compare(before, after) {
     for (const item of current) {
       const previous = byId.get(item.id);
       if (!previous) marks.set(item.id, "added");
-      else if (previous !== item && JSON.stringify(content(previous)) !== JSON.stringify(content(item))) marks.set(item.id, "changed");
+      else if (previous !== item && !sameContent(content(previous), content(item))) marks.set(item.id, "changed");
     }
     const removed = old.filter((item) => !ids.has(item.id));
     for (const { id } of removed) marks.set(id, "removed");
     return [...current, ...removed];
   };
-  /** @param {Record<string, unknown>} props */
-  const sorted = (props) => Object.entries(props).sort(([a], [b]) => (a < b ? -1 : 1));
-  const nodes = merge(before.nodes, after.nodes, ({ kind, label, parentId, props, linkedDiagramId }) => [kind, label, parentId, sorted(props), linkedDiagramId]);
-  const edges = merge(before.edges, after.edges, ({ source, target, label, props }) => [source, target, label, sorted(props)]);
+  const nodes = merge(before.nodes, after.nodes, ({ kind, label, parentId, props, linkedDiagramId, behavior }) => [kind, label, parentId, props, linkedDiagramId, behavior ?? null]);
+  const edges = merge(before.edges, after.edges, ({ source, target, label, props, behavior }) => [source, target, label, props, behavior ?? null]);
   return { diagram: { ...after, nodes, edges }, marks };
 }
 

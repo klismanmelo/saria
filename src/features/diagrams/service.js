@@ -14,6 +14,7 @@ import {
   saveDiagramSchema,
 } from "#src/domain/diagrams/schema.js";
 import { DomainError } from "#src/domain/errors.js";
+import { rulesProposal, rulesToOperations } from "#src/domain/simulation/contract.js";
 import { authorizeProject } from "#src/features/projects/service.js";
 import {
   findDiagram,
@@ -170,9 +171,8 @@ export async function restoreVersion(actor, ref, input) {
 /** @param {"n" | "e"} prefix */
 const newId = (prefix) => `${prefix}_${crypto.randomUUID().slice(0, 13)}`;
 
-/** Confere a estrutura e as regras do tipo antes de guardar. @param {import("#src/domain/diagrams/schema.js").Diagram} diagram @param {Parameters<typeof toOperations>[1]} changes */
-function checkedOperations(diagram, changes) {
-  const operations = toOperations(diagram, changes, newId);
+/** Confere a estrutura e as regras do tipo antes de guardar. @param {import("#src/domain/diagrams/schema.js").Diagram} diagram @param {import("#src/domain/diagrams/schema.js").Operation[]} operations */
+function checkedOperations(diagram, operations) {
   if (operations.length === 0) throw new DomainError("DIAGRAM_INVALID", { problem: "NO_CHANGES" });
   const parsed = operationsSchema.parse(operations);
   planProposal(diagram, parsed);
@@ -186,8 +186,9 @@ function checkedOperations(diagram, changes) {
 export async function proposeDiagram(actor, projectId, messageId, input) {
   await authorizeProject(actor, projectId, "suggestion.create");
   const proposal = newDiagramProposal.parse(input);
+  const empty = emptyDiagram(proposal.type);
   const { name } = createDiagramSchema.parse({ name: proposal.name.slice(0, DIAGRAM_NAME_MAX), type: proposal.type });
-  const operations = checkedOperations(emptyDiagram(proposal.type), asChanges(proposal));
+  const operations = checkedOperations(empty, toOperations(empty, asChanges(proposal), newId));
   return insertSuggestion(
     { projectId, userId: actor.userId },
     { messageId, diagramId: null, name, type: proposal.type, summary: proposal.summary, operations },
@@ -197,10 +198,24 @@ export async function proposeDiagram(actor, projectId, messageId, input) {
 /** Guarda a proposta de alteração de um diagrama. @param {Actor} actor @param {string} projectId @param {string | null} messageId @param {unknown} input */
 export async function proposeChanges(actor, projectId, messageId, input) {
   const { diagram_id: diagramId, ...changes } = changesProposal.parse(input);
-  const scope = await scopeFor(actor, { id: projectId, diagramId }, "suggestion.create");
+  return suggest(actor, { id: projectId, diagramId }, messageId, changes.summary, (content) => toOperations(content, changes, newId));
+}
+
+/** Guarda a proposta de regras da simulação de um fluxograma. @param {Actor} actor @param {string} projectId @param {string | null} messageId @param {unknown} input */
+export async function proposeRules(actor, projectId, messageId, input) {
+  const { diagram_id: diagramId, summary, ...rules } = rulesProposal.parse(input);
+  return suggest(actor, { id: projectId, diagramId }, messageId, summary, (content) => rulesToOperations(content, rules));
+}
+
+/**
+ * @param {Actor} actor @param {DiagramRef} ref @param {string | null} messageId @param {string} summary
+ * @param {(content: import("#src/domain/diagrams/schema.js").Diagram) => import("#src/domain/diagrams/schema.js").Operation[]} operationsFor
+ */
+async function suggest(actor, ref, messageId, summary, operationsFor) {
+  const scope = await scopeFor(actor, ref, "suggestion.create");
   const { name, type, content } = found(await findDiagram(scope));
-  const operations = checkedOperations(content, changes);
-  return insertSuggestion(scope, { messageId, diagramId, name, type, summary: changes.summary, operations });
+  const operations = checkedOperations(content, operationsFor(content));
+  return insertSuggestion(scope, { messageId, diagramId: scope.diagramId, name, type, summary, operations });
 }
 
 /** Propostas vindas de fora do chat, à espera de decisão. @param {Actor} actor @param {string} projectId */

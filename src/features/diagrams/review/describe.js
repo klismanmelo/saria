@@ -1,3 +1,4 @@
+import { describeEdgeRuleChange, describeNodeRulesChange } from "#src/features/simulation/explain.js";
 import { t } from "#src/messages/pt-br.js";
 
 /** @typedef {import("#src/domain/diagrams/schema.js").Diagram} Diagram */
@@ -56,10 +57,11 @@ export function describeItems(before, items) {
         } else if (operation.op === "node.setParent") {
           details.push(operation.parentId ? t.proposal.inside(nameOf(operation.parentId)) : t.proposal.outside);
         } else if (operation.op === "node.update" && old) {
-          const { label, kind: nextKind, props } = operation.patch;
+          const { label, kind: nextKind, props, behavior } = operation.patch;
           if (label !== undefined) details.push(`${t.diagram.editor.label}: ${changed(old.label, label)}`);
           if (nextKind) details.push(`${t.diagram.editor.kind}: ${changed(t.diagram.kinds[old.kind], t.diagram.kinds[nextKind])}`);
           details.push(...propChanges(old.props, props ?? {}));
+          if (behavior !== undefined) details.push(...describeNodeRulesChange(old.behavior, behavior));
         }
       }
     } else {
@@ -72,11 +74,12 @@ export function describeItems(before, items) {
       for (const operation of item.operations) {
         if (operation.op !== "edge.update" || !old) continue;
         details.length = 0;
-        const { label, source, target, props } = operation.patch;
+        const { label, source, target, props, behavior } = operation.patch;
         if (label !== undefined) details.push(`${t.diagram.editor.label}: ${changed(old.label, label)}`);
         if (source) details.push(`${t.diagram.editor.from}: ${changed(nameOf(old.source), nameOf(source))}`);
         if (target) details.push(`${t.diagram.editor.to}: ${changed(nameOf(old.target), nameOf(target))}`);
         details.push(...propChanges(old.props, props ?? {}));
+        if (behavior !== undefined) details.push(describeEdgeRuleChange(old.behavior, behavior));
       }
     }
     return { name, kind, details };

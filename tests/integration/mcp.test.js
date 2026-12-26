@@ -149,6 +149,47 @@ describe("ferramentas", () => {
     expect((await (await call(diagramItem, "GET", { id: projectId, diagramId }, ana)).json()).diagram.content.nodes).toHaveLength(2);
   });
 
+  test("propõe regras, simula só depois de aceitas e lê o resultado", async () => {
+    const created = JSON.parse((await use("propose_new_diagram", flow())).text);
+    const { diagramId } = await (await decide(created.proposal_id, "accept")).json();
+    const ref = { project_id: projectId, diagram_id: diagramId };
+    const { nodes } = JSON.parse((await use("read_diagram", ref)).text);
+    const start = nodes.find((/** @type {any} */ item) => item.kind === "flow.start").id;
+    const none = { kind: "none", value: "" };
+    const valor = { field: "valor", up_to: none };
+    const rules = (/** @type {string} */ limit) => ({
+      ...ref,
+      summary: "Regras.",
+      nodes: [{
+        id: start,
+        inputs: [{ name: "valor", type: "number", required: true }],
+        validations: [{ match: "all", conditions: [{ ...valor, op: "gt", value: { kind: "number", value: limit } }], message: "Informe um valor." }],
+        transforms: [],
+      }],
+      edges: [],
+    });
+    expect(await use("propose_simulation_rules", rules("dez"))).toMatchObject({ failed: true, text: expect.stringContaining("NUMBER") });
+
+    const sent = JSON.parse((await use("propose_simulation_rules", rules("0"))).text);
+    expect(sent.revisar_em).toContain(`?proposta=${sent.proposal_id}`);
+    const run = (/** @type {string} */ value) => ({ ...ref, inputs: [{ name: "valor", value }], failures: [] });
+    expect(await use("run_simulation", run("10"))).toMatchObject({ failed: true, text: expect.stringContaining("UNKNOWN_INPUT") });
+
+    const { diagram } = await (await call(diagramItem, "GET", { id: projectId, diagramId }, ana)).json();
+    const accepted = await call(suggestions, "POST", { id: projectId, suggestionId: sent.proposal_id }, ana, { decision: "accept", revision: diagram.revision });
+    expect(accepted.status).toBe(200);
+    expect(JSON.parse((await use("read_diagram", ref)).text).nodes.find((/** @type {any} */ item) => item.id === start).rules).toEqual(
+      (({ id: _, ...written }) => written)(rules("0").nodes[0]),
+    );
+
+    expect((await use("run_simulation", run("10"))).text).toContain("Terminou em Fim");
+    const failed = await use("run_simulation", run("-1"));
+    expect(failed).toMatchObject({ failed: false, text: expect.stringContaining("Informe um valor.") });
+    expect(failed.text).toContain("?simulacao=");
+    expect((await use("read_simulation", { ...ref, simulation_id: "" })).text).toBe(failed.text);
+    expect(await use("read_simulation", { ...ref, simulation_id: "x" })).toMatchObject({ failed: true, text: expect.stringContaining("SIMULATION_NOT_FOUND") });
+  });
+
   test("devolve o motivo quando a proposta é inválida", async () => {
     const wrong = await use("propose_new_diagram", { ...flow(), edges: [{ source: "a", target: "z", label: "", props: [] }] });
     expect(wrong).toMatchObject({ failed: true, text: expect.stringContaining("DIAGRAM_INVALID") });
@@ -219,7 +260,7 @@ describe("app do Claude neste computador", () => {
     // O app abre o programa a partir de outra pasta.
     const client = new Client({ name: "teste", version: "1.0.0" });
     await client.connect(new StdioClientTransport({ ...config.mcpServers.saria, cwd: "/" }));
-    expect((await client.listTools()).tools).toHaveLength(8);
+    expect((await client.listTools()).tools).toHaveLength(11);
     expect(await client.callTool({ name: "list_projects", arguments: {} })).toMatchObject({ content: [{ text: expect.stringContaining("Loja") }] });
     expect(await client.callTool({ name: "propose_new_diagram", arguments: flow() })).toMatchObject({ content: [{ text: expect.stringContaining("/propostas/") }] });
     await db().accessKey.deleteMany();

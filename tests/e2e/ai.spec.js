@@ -85,6 +85,21 @@ test("revisa uma mudança no desenho, aceita parte e desfaz", async ({ page }) =
   await expect(page.getByText("Antes da proposta da IA")).toBeVisible();
 });
 
+test("revisa regras propostas e simula o fluxo com elas", async ({ page }) => {
+  await createSignUpFlow(page);
+  await ask(page, "Defina as regras");
+  await openReview(page);
+  await expect(review(page)).toContainText("Nova regra: Recebe idade (número)");
+  await expect(review(page)).toContainText("Quando seguir: Nos outros casos → se idade é maior ou igual a 18");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Aceitar tudo" }).click();
+  await page.getByRole("button", { name: "Simular", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "Simulação" });
+  await panel.getByLabel("idade").fill("20");
+  await panel.getByRole("button", { name: "Iniciar simulação" }).click();
+  await expect(panel).toContainText("Terminou em Conta criada.");
+});
+
 test("recusar deixa o diagrama como estava", async ({ page }) => {
   await createSignUpFlow(page);
   await ask(page, "Mude para esperar a confirmação");

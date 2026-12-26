@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { edgeBehaviorSchema, nodeBehaviorSchema } from "../simulation/schema.js";
 import { DIAGRAM_TYPES } from "./types.js";
 
 export const SCHEMA_VERSION = 1;
@@ -27,6 +28,8 @@ export const nodeSchema = z.strictObject({
   parentId: id.nullable().default(null),
   props: props.default({}),
   linkedDiagramId: z.uuid().nullable().default(null),
+  /** Regras da simulação. Ausente em diagramas anteriores a ela. */
+  behavior: nodeBehaviorSchema.nullable().optional(),
 });
 
 export const edgeSchema = z.strictObject({
@@ -35,6 +38,7 @@ export const edgeSchema = z.strictObject({
   target: id,
   label: label.default(""),
   props: props.default({}),
+  behavior: edgeBehaviorSchema.nullable().optional(),
 });
 
 export const diagramSchema = z.strictObject({
@@ -57,6 +61,7 @@ export const operationSchema = z.discriminatedUnion("op", [
       label: label.optional(),
       props: propsPatch.optional(),
       linkedDiagramId: z.uuid().nullable().optional(),
+      behavior: nodeBehaviorSchema.nullable().optional(),
     }),
   }),
   z.strictObject({ op: z.literal("node.move"), id, position }),
@@ -72,6 +77,7 @@ export const operationSchema = z.discriminatedUnion("op", [
       target: id.optional(),
       label: label.optional(),
       props: propsPatch.optional(),
+      behavior: edgeBehaviorSchema.nullable().optional(),
     }),
   }),
   z.strictObject({ op: z.literal("edge.remove"), id }),

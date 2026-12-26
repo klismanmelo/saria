@@ -18,7 +18,9 @@ export const DiagramEdge = memo(function DiagramEdge({ id, data, selected }) {
   const message = edge.props.message;
   const self = ordered && edge.source === edge.target;
   const marker = message === "async" || message === "reply" ? "open" : "arrow";
-  const visible = mark || edge.label || editing || (ordered && selected);
+  // O caminho percorrido já aparece no traço e nas etapas.
+  const badge = mark && mark !== "visited";
+  const visible = badge || edge.label || editing || (ordered && selected);
 
   const finishEdit = (label) => {
     store.edit(null);
@@ -74,8 +76,8 @@ export const DiagramEdge = memo(function DiagramEdge({ id, data, selected }) {
           >
             {editing ? <LabelInput value={edge.label} onDone={finishEdit} className="min-w-24 text-center" /> : (
               <>
-                {mark && <MarkBadge mark={mark} iconOnly={Boolean(edge.label)} className="mr-1 align-middle" />}
-                <span className={cn(mark === "removed" && "line-through")}>{edge.label || (mark ? "" : t.diagram.editor.untitled)}</span>
+                {badge && <MarkBadge mark={mark} iconOnly={Boolean(edge.label)} className="mr-1 align-middle" />}
+                <span className={cn(mark === "removed" && "line-through")}>{edge.label || (badge ? "" : t.diagram.editor.untitled)}</span>
               </>
             )}
           </div>

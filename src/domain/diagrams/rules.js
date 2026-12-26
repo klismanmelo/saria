@@ -7,12 +7,13 @@ import { TYPES, kindOf } from "./types.js";
 
 /**
  * @typedef {"DUPLICATE_ID" | "UNKNOWN_NODE" | "UNKNOWN_EDGE" | "UNKNOWN_KIND" | "INVALID_PARENT"
- *   | "TOO_LARGE" | "SELF_EDGE" | "NO_INCOMING" | "NO_OUTGOING" | "SINGLE_PARENT" | "CYCLE" | "NO_CHANGES"} DiagramProblem
+ *   | "TOO_LARGE" | "SELF_EDGE" | "NO_INCOMING" | "NO_OUTGOING" | "SINGLE_PARENT" | "CYCLE" | "NO_CHANGES"
+ *   | "NOT_SIMULATED" | "INVALID_RULE"} DiagramProblem
  */
 
-/** @param {DiagramProblem} problem @param {string} [id] @returns {never} */
-export function reject(problem, id) {
-  throw new DomainError("DIAGRAM_INVALID", { problem, id });
+/** @param {DiagramProblem} problem @param {string} [id] @param {Record<string, unknown>} [details] @returns {never} */
+export function reject(problem, id, details) {
+  throw new DomainError("DIAGRAM_INVALID", { problem, id, ...details });
 }
 
 /**
@@ -66,6 +67,7 @@ export function assertValidDiagram(diagram) {
   const groups = new Map(nodes.map((node) => [node.id, node.parentId]));
   for (const node of nodes) {
     if (!kindOf(diagram.type, node.kind)) reject("UNKNOWN_KIND", node.id);
+    if (node.behavior && !type.simulated) reject("NOT_SIMULATED", node.id);
     if (node.parentId === null) continue;
     const parent = byId.get(node.parentId);
     if (!parent || !kindOf(diagram.type, parent.kind)?.container) reject("INVALID_PARENT", node.id);
@@ -77,6 +79,7 @@ export function assertValidDiagram(diagram) {
     const source = byId.get(edge.source);
     const target = byId.get(edge.target);
     if (!source || !target) return reject("UNKNOWN_NODE", edge.id);
+    if (edge.behavior && !type.simulated) reject("NOT_SIMULATED", edge.id);
     if (source === target && !type.selfEdges) reject("SELF_EDGE", edge.id);
     if (kindOf(diagram.type, source.kind)?.outgoing === false) reject("NO_OUTGOING", edge.id);
     if (kindOf(diagram.type, target.kind)?.incoming === false) reject("NO_INCOMING", edge.id);

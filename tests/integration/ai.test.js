@@ -290,6 +290,49 @@ describe("propostas", () => {
   });
 });
 
+describe("simulação", () => {
+  const none = { kind: "none", value: "" };
+  const rules = (/** @type {string} */ diagramId, /** @type {object[]} */ nodes, /** @type {object[]} */ edges = []) => ({
+    name: "propose_simulation_rules",
+    input: { diagram_id: diagramId, summary: "O valor passa a ser pedido no início.", nodes, edges },
+  });
+  const run = (/** @type {string} */ diagramId, /** @type {object[]} */ inputs) => ({ name: "run_simulation", input: { diagram_id: diagramId, inputs, failures: [] } });
+
+  test("propõe regras, corrige as inválidas e explica o que o motor calculou", async () => {
+    const { diagramId, diagram } = await acceptedFlow();
+    const start = diagram.content.nodes.find((/** @type {any} */ item) => item.kind === "flow.start");
+    const total = { target: "total", op: "multiply", a: { kind: "field", value: "valor" }, b: { kind: "number", value: "2" } };
+    const written = { id: start.id, inputs: [{ name: "valor", type: "number", required: true }], validations: [], transforms: [total] };
+    script = [
+      { tools: [rules(diagramId, [{ ...written, transforms: [{ ...total, b: none }] }])] },
+      { tools: [rules(diagramId, [written])] },
+    ];
+    const { suggestion } = await ask("Crie as regras", { diagramId });
+    expect(JSON.stringify(api.requests.at(-1).messages.at(-1))).toContain("INVALID_RULE");
+    expect((await readDiagram(diagramId)).content).toEqual(diagram.content);
+    expect((await decide(suggestion.id, { decision: "accept", revision: diagram.revision })).status).toBe(200);
+
+    script = [{ tools: [run(diagramId, [{ name: "valor", value: "21" }])] }, { text: "O total foi 42." }];
+    const { text, activity } = await ask("Simule com 21", { diagramId });
+    expect(text).toBe("O total foi 42.");
+    expect(activity).toContain("simulating");
+    const result = JSON.stringify(api.requests.at(-1).messages.at(-1));
+    expect(result).toContain("valores_no_fim");
+    expect(result).toContain("42");
+    expect(await db().simulationExecution.count()).toBe(1);
+  });
+
+  test("não simula um diagrama de outro projeto nem valores do tipo errado", async () => {
+    const { diagramId } = await acceptedFlow();
+    script = [{ tools: [run("8c1b0e0e-1111-4111-8111-111111111111", [])] }, { tools: [run(diagramId, [{ name: "x", value: "1" }])] }, { text: "Não deu." }];
+    await ask("Simule", { diagramId });
+    const sent = JSON.stringify(api.requests.at(-1).messages);
+    expect(sent).toContain("DIAGRAM_NOT_FOUND");
+    expect(sent).toContain("UNKNOWN_INPUT");
+    expect(await db().simulationExecution.count()).toBe(0);
+  });
+});
+
 describe("limites", () => {
   test("registra o custo real de cada chamada", async () => {
     await ask("Oi");
