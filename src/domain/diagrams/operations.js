@@ -119,7 +119,8 @@ function patched(item, patch) {
   const next = { ...item };
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue;
-    previous[key] = current[key];
+    // Um campo criado depois do diagrama ainda não existe nele.
+    previous[key] = current[key] ?? null;
     next[key] = value;
   }
   if (props) {

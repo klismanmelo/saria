@@ -11,6 +11,8 @@ import { connectionProblem } from "#src/domain/diagrams/rules.js";
 import { LABEL_MAX } from "#src/domain/diagrams/schema.js";
 import { COLUMN, moveMessage, moveParticipant, orderedMessages, orderedParticipants } from "#src/domain/diagrams/sequence.js";
 import { TYPES, containerKind, kindOf } from "#src/domain/diagrams/types.js";
+import { describeEdgeRule } from "#src/features/simulation/explain.js";
+import { RulesSummary } from "#src/features/simulation/components/rules-dialog.jsx";
 import { t } from "#src/messages/pt-br.js";
 
 const text = t.diagram.editor;
@@ -37,8 +39,8 @@ export function Inspector({ actions }) {
         <IconButton label={t.common.close} icon={X} side="left" onClick={() => store.select({})} />
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 overflow-y-auto p-4">
-        {node && <NodePanel key={node.id} node={node} diagram={diagram} />}
-        {edge && <EdgePanel key={edge.id} edge={edge} diagram={diagram} />}
+        {node && <NodePanel key={node.id} node={node} diagram={diagram} onEditRules={() => actions.editRules(node.id)} />}
+        {edge && <EdgePanel key={edge.id} edge={edge} diagram={diagram} onEditRules={() => actions.editRules(edge.source)} />}
         {editable && <Actions diagram={diagram} nodes={nodes} node={node} actions={actions} />}
       </div>
     </aside>
@@ -100,7 +102,7 @@ function LabelField({ item, operation }) {
   );
 }
 
-function NodePanel({ node, diagram }) {
+function NodePanel({ node, diagram, onEditRules }) {
   const { store, editable, diagrams, diagramHref } = useEditor();
   const type = TYPES[diagram.type];
   const definition = kindOf(diagram.type, node.kind);
@@ -124,6 +126,7 @@ function NodePanel({ node, diagram }) {
         />
       )}
       <PropFields fields={type.nodeFields} item={node} operation="node.update" />
+      {type.simulated && !definition.container && <RulesSummary {...{ diagram, node, editable }} onEdit={onEditRules} />}
       <div className="grid gap-2">
         <SelectField
           label={text.linked}
@@ -216,11 +219,12 @@ function ConnectionRow({ edge, other }) {
   );
 }
 
-function EdgePanel({ edge, diagram }) {
+function EdgePanel({ edge, diagram, onEditRules }) {
   const { store, editable } = useEditor();
   const type = TYPES[diagram.type];
   const byId = new Map(diagram.nodes.map((node) => [node.id, node]));
   const index = type.ordered ? orderedMessages(diagram).findIndex(({ id }) => id === edge.id) : -1;
+  const rule = describeEdgeRule(edge.behavior);
   const reversed = { id: edge.id, source: edge.target, target: edge.source };
   return (
     <>
@@ -230,6 +234,13 @@ function EdgePanel({ edge, diagram }) {
       </dl>
       <LabelField item={edge} operation="edge.update" />
       <PropFields fields={type.edgeFields} item={edge} operation="edge.update" />
+      {type.simulated && (editable || rule) && (
+        <section className="grid gap-2">
+          <h3 className="font-medium">{t.simulation.rules.when}</h3>
+          <p className="text-sm break-words text-ink-soft">{rule || t.simulation.rules.modes.always}</p>
+          <Button variant="secondary" className="justify-self-start" onClick={onEditRules}>{editable ? t.simulation.rules.edit : t.simulation.rules.view}</Button>
+        </section>
+      )}
       {editable && (
         <div className="flex gap-2">
           {type.ordered && (

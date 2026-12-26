@@ -3,6 +3,7 @@ import { z } from "zod";
 import { FIRST, changesProposal, newDiagramProposal } from "#src/domain/diagrams/proposal.js";
 import { DIAGRAM_TYPES, TYPES } from "#src/domain/diagrams/types.js";
 import { orderedMessages, orderedParticipants } from "#src/domain/diagrams/sequence.js";
+import { rulesProposal, writeEdgeRules, writeNodeRules } from "#src/domain/simulation/contract.js";
 import { env } from "#src/lib/env.js";
 import { t } from "#src/messages/pt-br.js";
 
@@ -52,6 +53,17 @@ const DIAGRAM_RULES = `- Não informe posições nem tamanhos: a SArIA organiza 
 - Remover um elemento remove as conexões dele, e remover um grupo remove o que está dentro. Para manter o conteúdo, tire-o antes com parent_id vazio na mesma proposta.
 - after só vale em diagramas de sequência: o id da mensagem que vem logo antes, "${FIRST}" para ser a primeira ou vazio para o fim. Nos outros tipos, deixe vazio.`;
 
+/** Como escrever regras de simulação. Também vale para o chat e para o MCP. */
+export const RULES_GUIDE = `Só fluxogramas são simulados. Os dados do fluxo são campos com nome, como pedido.valor. O diagrama mostra em rules as regras que já existem.
+- Cada etapa ou conexão listada tem as regras dela trocadas por inteiro: repita as que devem ficar. Listas vazias apagam as regras. Não liste o que não muda.
+- inputs: no início, os campos que a pessoa informa antes de simular. Nas outras etapas, os campos que precisam ter chegado, com o tipo certo.
+- validations: condições que precisam ser verdadeiras. Se não forem, a etapa falha com message.
+- transforms: campos que a etapa produz, em ordem. set usa só a; add, subtract, multiply, divide e concat usam a e b; round arredonda a para b casas; remove não usa nenhum.
+- Um caminho sem condição vale para os outros casos, e só um por etapa pode ficar assim. Os outros têm conditions, testadas por order, da menor para a maior. on=failure é o caminho de quando a etapa falha, sem condições, e só um por etapa.
+- match=all exige todas as condições, e any, ao menos uma.
+- Um valor tem kind e value, sempre texto: field é o nome de um campo; number usa ponto decimal, como 1000.5; boolean é true ou false; date é AAAA-MM-DD; list separa os itens com ponto e vírgula; none, com value vazio, é para o que a operação não usa. between vai de value até up_to, empty e filled não usam nenhum dos dois, e in pede uma list.
+- Todo campo usado em uma regra precisa ser informado no início ou produzido antes. Comparar um campo vazio é uma falha: se ele pode faltar, confira antes com filled.`;
+
 export const PROPOSAL_GUIDE = `# Regras da proposta
 ${DIAGRAM_RULES}
 
@@ -76,6 +88,13 @@ ${DIAGRAM_RULES}
 - Se a ferramenta devolver um erro, corrija e proponha de novo.
 - O diagrama aberto vem junto do pedido. Para ver outro, use read_diagram antes de falar dele.
 
+# Simulação
+O motor da SArIA percorre o fluxograma com as regras gravadas e decide cada passo. Você propõe regras e explica resultados, mas nunca diz o que aconteceu sem uma simulação que mostre.
+- propose_simulation_rules propõe entradas, validações, saídas e condições dos caminhos. As regras entram em um fluxograma que já existe: se ele ainda é uma proposta, a pessoa aceita primeiro.
+- run_simulation executa o fluxo gravado e registra no histórico. Use quando a pessoa pedir para simular ou testar. Se ela não deu os valores, escolha valores plausíveis e diga quais.
+- read_simulation lê uma simulação já feita. Use para explicar um resultado: diga por onde o fluxo passou, o motivo e, se falhou, o que mudar.
+${RULES_GUIDE}
+
 # Documentos
 A lista de documentos do projeto traz só nomes e descrições. Se a resposta pode estar em um deles, consulte antes de responder.
 - search_documents encontra trechos por palavras. Busque pelos termos que o documento usaria e tente outros se não achar. read_document lê um documento em ordem: prefira quando ele for curto ou o pedido for sobre ele inteiro.
@@ -97,6 +116,15 @@ export function inputSchema(schema) {
 export const readDiagramSchema = z.strictObject({ diagram_id: z.string() });
 export const searchDocumentsSchema = z.strictObject({ query: z.string(), document_id: z.string() });
 export const readDocumentSchema = z.strictObject({ document_id: z.string(), from: z.number().int() });
+export const runSimulationSchema = z.strictObject({
+  diagram_id: z.string(),
+  inputs: z.array(z.strictObject({ name: z.string(), value: z.string() })),
+  failures: z.array(z.string()),
+});
+export const readSimulationSchema = z.strictObject({ diagram_id: z.string(), simulation_id: z.string() });
+export const RUN_DESCRIPTION =
+  "Simula um fluxograma com as regras gravadas e devolve cada passo, com valores e motivo. Em inputs, os valores dos campos que o início pede, escritos como texto. Em failures, os ids das etapas que devem falhar de propósito, ou vazio. A execução fica no histórico do diagrama, e o fluxo não muda.";
+export const READ_RUN_DESCRIPTION = "Lê uma simulação já feita de um fluxograma. Em simulation_id, deixe vazio para a mais recente.";
 export const SEARCH_DESCRIPTION =
   "Busca nos documentos do projeto e devolve os trechos mais próximos do pedido. Em document_id, informe um documento ou deixe vazio para buscar em todos.";
 export const READ_DESCRIPTION =
@@ -126,6 +154,15 @@ export const TOOLS = [
     strict: true,
     input_schema: inputSchema(changesProposal),
   },
+  {
+    // Sem `strict`: o formato é o maior de todos, e a API limita a complexidade
+    // somada. O servidor confere e devolve o que estiver errado.
+    name: "propose_simulation_rules",
+    description: "Propõe regras de simulação para etapas e conexões de um fluxograma que existe. A pessoa revisa item por item e decide.",
+    input_schema: inputSchema(rulesProposal),
+  },
+  { name: "run_simulation", description: RUN_DESCRIPTION, strict: true, input_schema: inputSchema(runSimulationSchema) },
+  { name: "read_simulation", description: READ_RUN_DESCRIPTION, strict: true, input_schema: inputSchema(readSimulationSchema) },
 ];
 
 /** Muda quando as instruções, as ferramentas ou o modelo mudam. */
@@ -153,6 +190,7 @@ export function describeDiagram({ id, name, content }) {
       label: node.label,
       ...(node.parentId && { parent_id: node.parentId }),
       ...known(node.props),
+      ...(node.behavior && { rules: writeNodeRules(node.behavior) }),
     })),
     edges: edges.map((edge) => ({
       id: edge.id,
@@ -160,6 +198,7 @@ export function describeDiagram({ id, name, content }) {
       target: edge.target,
       ...(edge.label && { label: edge.label }),
       ...known(edge.props),
+      ...(edge.behavior && { rules: writeEdgeRules(edge.behavior) }),
     })),
   });
 }

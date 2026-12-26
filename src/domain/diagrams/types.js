@@ -31,6 +31,7 @@ export const DIAGRAM_TYPES = /** @type {const} */ ([
  * @property {readonly PropField[]} edgeFields
  * @property {boolean} [selfEdges]
  * @property {boolean} [tree] cada nó tem no máximo uma origem, sem ciclos
+ * @property {boolean} [simulated] aceita regras e pode ser simulado
  * @property {boolean} [ordered] a posição é calculada pela ordem das mensagens
  */
 
@@ -54,6 +55,7 @@ export const TYPES = {
       "flow.group": { shape: "group", size: area, container: true },
     },
     defaultKind: "flow.task",
+    simulated: true,
     nodeFields: [description],
     edgeFields: [description],
   },

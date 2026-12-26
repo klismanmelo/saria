@@ -45,11 +45,11 @@ export function createFlowElements(onResize) {
    * @param {import("./store.js").Selection} selection
    * @param {Overrides} overrides
    * @param {boolean} editable
-   * @param {ReadonlyMap<string, import("#src/domain/diagrams/proposal.js").Mark>} [marks]
+   * @param {ReadonlyMap<string, import("./context.js").DiagramMark>} [marks]
    */
   return (diagram, selection, overrides, editable, marks) => {
     /** @param {string} id */
-    const markLabel = (id) => (marks?.has(id) ? `, ${t.proposal.marks[marks.get(id) ?? ""]}` : "");
+    const markLabel = (id) => (marks?.has(id) ? `, ${t.diagram.marks[marks.get(id) ?? ""]}` : "");
     const shown = preview(diagram, overrides);
     const { rects, routes, height: total } = sceneOf(shown);
     const depth = depths(shown);

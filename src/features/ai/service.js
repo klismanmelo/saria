@@ -9,6 +9,8 @@ import {
   describePassages,
   readDiagramSchema,
   readDocumentSchema,
+  readSimulationSchema,
+  runSimulationSchema,
   searchDocumentsSchema,
 } from "./prompt.js";
 import {
@@ -27,9 +29,11 @@ import { chatRequestSchema, titleOf } from "#src/domain/ai/chat.js";
 import { refsIn } from "#src/domain/documents/document.js";
 import { DomainError } from "#src/domain/errors.js";
 import { listContext } from "#src/features/context/service.js";
-import { getDiagram, getSuggestion, listDiagrams, proposeChanges, proposeDiagram } from "#src/features/diagrams/service.js";
+import { getDiagram, getSuggestion, listDiagrams, proposeChanges, proposeDiagram, proposeRules } from "#src/features/diagrams/service.js";
 import { listDocuments, readPassages, resolveSources, searchProjectKnowledge } from "#src/features/documents/service.js";
 import { authorizeProject } from "#src/features/projects/service.js";
+import { describeExecution } from "#src/features/simulation/explain.js";
+import { getExecution, simulateWritten } from "#src/features/simulation/service.js";
 import { env } from "#src/lib/env.js";
 import { CanceledError, aiConfigured, generate } from "#src/services/ai/client.js";
 import { REPLY, costOf, roughTokens } from "#src/services/ai/config.js";
@@ -205,8 +209,10 @@ export function withoutForeignThinking(history, contract) {
   );
 }
 
-/** @type {Record<string, "reading" | "consulting">} */
-const ACTIVITIES = { read_diagram: "reading", search_documents: "consulting", read_document: "consulting" };
+/** @type {Record<string, "reading" | "consulting" | "simulating">} */
+const ACTIVITIES = { read_diagram: "reading", search_documents: "consulting", read_document: "consulting", run_simulation: "simulating", read_simulation: "reading" };
+
+const PROPOSALS = { propose_new_diagram: proposeDiagram, propose_diagram_changes: proposeChanges, propose_simulation_rules: proposeRules };
 
 /** @type {Record<string, string>} */
 const OUTCOMES = {
@@ -319,7 +325,8 @@ async function converse({ history, turns, scope, actor, messageId, cancel, emit 
         } else if (proposal) {
           results.push({ toolUseId: call.id, content: "Só uma proposta por resposta. Esta não foi entregue.", failed: true });
         } else {
-          const propose = call.name === "propose_new_diagram" ? proposeDiagram : proposeChanges;
+          const propose = PROPOSALS[/** @type {keyof typeof PROPOSALS} */ (call.name)];
+          if (!propose) throw new DomainError("AI_INVALID_OUTPUT");
           const id = await propose(actor, scope.projectId, messageId, call.input);
           proposal = { id, summary: z.object({ summary: z.string() }).parse(call.input).summary.trim() };
           results.push({ toolUseId: call.id, suggestionId: id });
@@ -347,7 +354,7 @@ async function converse({ history, turns, scope, actor, messageId, cancel, emit 
   throw new DomainError("AI_INVALID_OUTPUT");
 }
 
-/** Executa uma ferramenta de leitura. As outras devolvem `null`. @param {Actor} actor @param {string} projectId @param {{ name: string, input: unknown }} call */
+/** Executa uma ferramenta que não propõe nada. As outras devolvem `null`. @param {Actor} actor @param {string} projectId @param {{ name: string, input: unknown }} call */
 async function consult(actor, projectId, { name, input }) {
   /** @param {{ ref: string }} passage */
   const cite = ({ ref }) => ({ ref });
@@ -364,6 +371,14 @@ async function consult(actor, projectId, { name, input }) {
     const { document_id: documentId, from } = readDocumentSchema.parse(input);
     const part = await readPassages(actor, { id: projectId, documentId }, from);
     return JSON.stringify({ documento: part.name, trechos: describePassages(part.passages, cite), continua_em: part.next });
+  }
+  if (name === "run_simulation") {
+    const { diagram_id: diagramId, ...run } = runSimulationSchema.parse(input);
+    return describeExecution(await simulateWritten(actor, { id: projectId, diagramId }, run));
+  }
+  if (name === "read_simulation") {
+    const { diagram_id: diagramId, simulation_id: executionId } = readSimulationSchema.parse(input);
+    return describeExecution(await getExecution(actor, { id: projectId, diagramId, executionId: executionId || undefined }));
   }
   return null;
 }

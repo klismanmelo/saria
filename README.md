@@ -2,7 +2,7 @@
 
 Software, Architecture, IA: plataforma para projetar, compreender, documentar e simular sistemas.
 
-Hoje o projeto está na Fase 4: contas, projetos, permissões, o editor visual (fluxograma, arquitetura, infraestrutura, mapa mental e sequência), a IA, que conversa sobre o projeto e propõe diagramas e mudanças, e os documentos, que a IA consulta e cita. A simulação chega na próxima fase. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
+Hoje o projeto está na Fase 5: contas, projetos, permissões, o editor visual (fluxograma, arquitetura, infraestrutura, mapa mental e sequência), a IA, que conversa sobre o projeto e propõe diagramas e mudanças, os documentos, que a IA consulta e cita, e a simulação de fluxogramas. O [planejamento completo](https://claude.ai/artifact/KF6UusFR451mZ2d8i6EL4E) fica no documento da Fase 0, e as escolhas técnicas em [docs/decisoes](docs/decisoes/README.md).
 
 ## Instalar e abrir
 
@@ -121,6 +121,19 @@ O arquivo é guardado no PostgreSQL. Depois da resposta ao envio, o texto é ext
 | `src/features/documents/service.js` | Envio, processamento e `searchProjectKnowledge`, a busca usada pela tela, pelo chat e pelo MCP |
 
 Os testes da IA usam um servidor local no lugar da API (`tests/support/fake-anthropic.js`): não precisam de chave e não medem a qualidade das respostas.
+
+### Simulação
+
+Um fluxograma recebe regras: o que o início pede, o que cada etapa confere e produz, e quando seguir por cada caminho. O motor percorre o fluxo com essas regras e registra o que cada passo recebeu, produziu e por que seguiu. Ele não executa código: só conhece uma lista fechada de comparações e cálculos. A IA pode propor regras e explicar um resultado, mas não decide nenhum passo.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/domain/simulation/schema.js` | Formato das regras, com as comparações e os cálculos que existem |
+| `src/domain/simulation/engine.js` | Motor. A mesma entrada dá sempre o mesmo resultado |
+| `src/domain/simulation/flow.js` | Problemas que impedem ou atrapalham a simulação |
+| `src/domain/simulation/contract.js` | Forma escrita das regras, usada pelo formulário e pela IA |
+| `src/features/simulation/explain.js` | Regras, motivos e falhas em português, iguais na tela e para a IA |
+| `src/features/simulation/service.js` | Execução no servidor, histórico e cenários |
 
 ## Colocar em produção
 

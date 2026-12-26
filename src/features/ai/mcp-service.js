@@ -5,9 +5,11 @@ import { describeContext, describeDiagram, describeDocuments, describePassages }
 import { explain } from "./service.js";
 import { passagePath } from "#src/domain/documents/document.js";
 import { listContext } from "#src/features/context/service.js";
-import { getDiagram, getSuggestion, listDiagrams, proposeChanges, proposeDiagram } from "#src/features/diagrams/service.js";
+import { getDiagram, getSuggestion, listDiagrams, proposeChanges, proposeDiagram, proposeRules } from "#src/features/diagrams/service.js";
 import { listDocuments, readPassages, searchProjectKnowledge } from "#src/features/documents/service.js";
 import { getProject, listProjects } from "#src/features/projects/service.js";
+import { describeExecution } from "#src/features/simulation/explain.js";
+import { getExecution, simulateWritten } from "#src/features/simulation/service.js";
 import { env } from "#src/lib/env.js";
 
 /** @typedef {import("#src/lib/auth.js").Actor} Actor */
@@ -30,6 +32,10 @@ const passageUrl = (projectId, passage) => env().APP_URL + passagePath(projectId
 /** @param {string} id @param {string} projectId @param {string | null} diagramId */
 const delivered = (id, projectId, diagramId) =>
   JSON.stringify({ proposal_id: id, situacao: "Entregue para revisão. Nada mudou ainda.", revisar_em: reviewUrl(projectId, { id, diagramId }) });
+
+/** @param {string} projectId @param {string} diagramId @param {Parameters<typeof describeExecution>[0]} execution */
+const simulated = (projectId, diagramId, execution) =>
+  `${describeExecution(execution)}\n${JSON.stringify({ ver_em: `${env().APP_URL}/projetos/${projectId}/diagramas/${diagramId}?simulacao=${execution.id}` })}`;
 
 /** Cada ferramenta usa os serviços da SArIA, com as permissões da pessoa. @param {Actor} actor @param {string} name @param {unknown} input */
 async function execute(actor, name, input) {
@@ -72,6 +78,18 @@ async function execute(actor, name, input) {
     case "propose_diagram_changes": {
       const { project_id: projectId, ...proposal } = MCP_SCHEMAS.propose_diagram_changes.parse(input);
       return delivered(await proposeChanges(actor, projectId, null, proposal), projectId, proposal.diagram_id);
+    }
+    case "propose_simulation_rules": {
+      const { project_id: projectId, ...proposal } = MCP_SCHEMAS.propose_simulation_rules.parse(input);
+      return delivered(await proposeRules(actor, projectId, null, proposal), projectId, proposal.diagram_id);
+    }
+    case "run_simulation": {
+      const { project_id: projectId, diagram_id: diagramId, ...run } = MCP_SCHEMAS.run_simulation.parse(input);
+      return simulated(projectId, diagramId, await simulateWritten(actor, { id: projectId, diagramId }, run));
+    }
+    case "read_simulation": {
+      const { project_id: projectId, diagram_id: diagramId, simulation_id: executionId } = MCP_SCHEMAS.read_simulation.parse(input);
+      return simulated(projectId, diagramId, await getExecution(actor, { id: projectId, diagramId, executionId: executionId || undefined }));
     }
     case "read_proposal": {
       const { project_id: projectId, proposal_id: suggestionId } = MCP_SCHEMAS.read_proposal.parse(input);

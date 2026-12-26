@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import { Download, Ellipsis, Expand, History, Keyboard, Minimize2, Redo2, Scan, Undo2, Workflow, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Ellipsis, Expand, History, Keyboard, Minimize2, Play, Redo2, Scan, Undo2, Workflow, ZoomIn, ZoomOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +21,8 @@ import { Menu, MenuItem } from "#src/components/ui/menu.jsx";
 import { useToast } from "#src/components/ui/toast.jsx";
 import { TYPES } from "#src/domain/diagrams/types.js";
 import { SuggestionReview } from "#src/features/diagrams/review/suggestion-review.jsx";
+import { RulesDialog } from "#src/features/simulation/components/rules-dialog.jsx";
+import { SimulationView } from "#src/features/simulation/components/simulation-view.jsx";
 import { downloadDiagram } from "#src/features/diagrams/export.js";
 import { organize } from "#src/features/diagrams/layout.js";
 import { api } from "#src/lib/api-client.js";
@@ -90,7 +92,12 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
   const [canvasOnly, setCanvasOnly] = useState(false);
   const [exporting, setExporting] = useState(false);
   const router = useRouter();
-  const suggestionId = useSearchParams().get("proposta");
+  const search = useSearchParams();
+  const suggestionId = search.get("proposta");
+  const simulated = TYPES[loaded.content.type].simulated;
+  const executionId = simulated ? search.get("simulacao") : null;
+  /** Etapa com as regras abertas. */
+  const [rulesOf, setRulesOf] = useState(/** @type {string | null} */ (null));
 
   const onProblem = useCallback(
     (problem) => toast(t.diagram.problems[problem] ?? t.errors.DIAGRAM_INVALID, "error"),
@@ -179,6 +186,7 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
         requestAnimationFrame(() => flow.fitView(FIT));
       },
       fit: () => flow.fitView(FIT),
+      editRules: setRulesOf,
       selectAll: () => store.select({ nodes: state().diagram.nodes.map((node) => node.id), edges: [] }),
     };
   }, [store, flow, toast]);
@@ -193,7 +201,8 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
     if (!node || !TYPES[store.getState().diagram.type].tree) return false;
     action(node);
   };
-  useShortcuts({
+  // Com a revisão ou a simulação na tela, o editor está escondido.
+  useShortcuts(suggestionId || executionId ? {} : {
     "mod+a": actions.selectAll,
     "mod+c": actions.copy,
     "shift+1": actions.fit,
@@ -241,7 +250,8 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
     [store, editable, diagrams, id, project.id],
   );
   const failed = status.value === "conflict" || status.value === "failed";
-  const closeReview = () => router.replace(`/projetos/${project.id}/diagramas/${id}`);
+  const here = `/projetos/${project.id}/diagramas/${id}`;
+  const closeReview = () => router.replace(here);
 
   if (suggestionId && !failed) {
     return (
@@ -266,6 +276,33 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
     );
   }
 
+  const saveRules = (operations) => {
+    if (store.commit(operations)) toast(t.simulation.rules.saved);
+    setRulesOf(null);
+  };
+  if (executionId && !failed) {
+    return (
+      <SimulationView
+        url={url}
+        name={name}
+        executionId={executionId}
+        editable={editable}
+        prepare={async () => {
+          await saver.flush();
+          return store.getState().diagram;
+        }}
+        // Só o endereço muda: o editor continua montado por baixo.
+        onShow={(shown) => window.history.replaceState(null, "", `${here}?simulacao=${shown}`)}
+        onLeave={(nodeId) => {
+          window.history.replaceState(null, "", here);
+          if (!nodeId) return;
+          store.select({ nodes: [nodeId] });
+          setRulesOf(nodeId);
+        }}
+      />
+    );
+  }
+
   return (
     <EditorContext value={context}>
       <div className="hide-in-focus flex min-h-12 shrink-0 items-center gap-1 border-b border-line bg-panel px-3">
@@ -277,6 +314,11 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
         <p role="status" className={cn("mr-auto shrink-0 text-sm", failed || status.value === "offline" ? "text-removed" : "text-ink-soft")}>
           {editable ? text.status[status.value] : text.viewOnly}
         </p>
+        {simulated && (
+          <Button variant="secondary" className="mr-1 h-9 px-3" onClick={() => window.history.pushState(null, "", `${here}?simulacao=nova`)}>
+            <Play aria-hidden className="size-4" />{t.simulation.open}
+          </Button>
+        )}
         {editable && <HistoryButtons store={store} />}
         {editable && !TYPES[loaded.content.type].ordered && <IconButton label={text.organize} shortcut="Shift O" icon={Workflow} onClick={actions.organize} className="max-sm:hidden" />}
         <IconButton label={text.versions} icon={History} onClick={() => setPanel("versions")} className="max-sm:hidden" />
@@ -338,6 +380,7 @@ function Workbench({ project, diagram: { id, name }, diagrams, editable, url, lo
         </dl>
         <p className="mt-4 text-sm text-ink-soft">{text.macHint}</p>
       </Dialog>
+      {rulesOf && <RulesDialog diagram={store.getState().diagram} nodeId={rulesOf} editable={editable} onSave={saveRules} onClose={() => setRulesOf(null)} />}
       <FailedSave open={failed} status={status} store={store} url={url} name={name} project={project} reload={reload} />
     </EditorContext>
   );
