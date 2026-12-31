@@ -1,0 +1,1 @@
+SArIA: desenhe o fluxo e veja onde ele quebra. Ao lado, a simulação de uma compra.

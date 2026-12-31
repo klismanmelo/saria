@@ -2,6 +2,60 @@
 export const t = {
   brand: "SArIA",
   brandLong: "Software, Architecture, IA",
+  landing: {
+    pageTitle: "SArIA: desenhe e simule o seu sistema",
+    description: "Diagramas de software que rodam: mude um valor, faça uma etapa falhar e veja o caminho, com o motivo de cada passo.",
+    title: "Desenhe o fluxo e veja onde ele quebra",
+    body: "Na SArIA, o diagrama do seu sistema roda. Mude um valor, faça uma etapa falhar e acompanhe o caminho, com o motivo de cada passo.",
+    start: "Desenhar meu primeiro fluxo",
+    openProjects: "Abrir meus projetos",
+    demo: {
+      label: "Simulação de uma compra",
+      value: "Valor do pedido",
+      hint: "Tente R$ 990: com o frete de R$ 20, o pedido passa do limite.",
+      refuse: "Recusar o cartão",
+    },
+    views: {
+      title: "A mesma loja, vista de outros quatro jeitos",
+      body: "Além do fluxograma, cada projeto reúne os desenhos que explicam o sistema para quem constrói, opera ou acabou de chegar.",
+      label: "Tipos de diagrama",
+      /** @type {Record<string, string>} */
+      answers: {
+        architecture: "Quais partes existem e quem depende de quem.",
+        sequence: "Quem chama quem, e em que ordem.",
+        infrastructure: "Onde cada parte roda e por onde se entra.",
+        mindmap: "O que o assunto envolve, antes de virar sistema.",
+      },
+      /** @type {Record<string, string>} */
+      described: {
+        architecture: "Arquitetura: a loja web chama o serviço de pedidos, que usa um banco e uma fila. A cobrança lê a fila e chama o gateway de cartão.",
+        sequence: "Sequência: o cliente confirma a compra na loja web, que cria o pedido. Pedidos cobra no gateway, recebe a autorização, avisa a loja e envia o recibo.",
+        infrastructure: "Infraestrutura: a borda leva à entrada da rede privada, que divide o acesso entre dois contêineres de pedidos ligados ao mesmo banco.",
+        mindmap: "Mapa mental: a loja virtual se divide em compra, com carrinho e pagamento, e operação, com estoque e entrega.",
+      },
+    },
+    proposal: {
+      title: "Revise cada mudança da IA antes de aceitar",
+      body: "Peça uma mudança em português. A proposta aparece sobre o desenho, com o que entra, o que muda e o que sai. Aceite tudo, só uma parte ou nada.",
+      claude: "Você pode conectar o Claude da sua assinatura: ele lê os seus projetos e envia as propostas para a SArIA.",
+      image: "Proposta da IA sobre um fluxo de cadastro: uma conexão removida, uma etapa renomeada e cinco itens novos, cada um com uma caixa para aceitar.",
+    },
+    documents: {
+      title: "Confira a resposta no documento original",
+      body: "Envie especificações, normas e atas em PDF, texto ou Markdown. Quando a IA usa um deles, a resposta traz um link que abre o trecho citado.",
+      image: "Especificação de pagamento aberta na página 2, com o trecho citado em destaque: o estorno acontece em até 7 dias úteis.",
+    },
+    details: {
+      title: "Quando o sistema muda",
+      items: [
+        { name: "Volte a uma versão", body: "O diagrama guarda versões automáticas e as que você nomear. Restaurar uma delas não apaga o que veio depois." },
+        { name: "Repita os testes", body: "Salve entradas e falhas como cenários e rode de novo depois de mexer no fluxo. As simulações antigas continuam no histórico." },
+        { name: "Registre as decisões", body: "Anote requisitos, regras, restrições e decisões no projeto. A IA lê tudo isso antes de propor, para não sugerir o que já foi descartado." },
+        { name: "Leve o desenho", body: "Exporte em SVG ou PNG para a documentação ou a apresentação." },
+      ],
+    },
+    closing: "Comece pelo fluxo que mais dá trabalho",
+  },
   account: {
     signIn: "Entrar",
     signInBody: "Sua conta fica no AuthFlux. Se ainda não tem uma, crie na próxima tela.",
