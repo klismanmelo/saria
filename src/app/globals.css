@@ -93,7 +93,14 @@
   background-size: 20px 20px;
 }
 
+/* Página inicial: o caminho da simulação aparece passo a passo. */
+@keyframes trace-node { from { opacity: 0; } }
+@keyframes trace-edge { from { opacity: 0; stroke-dashoffset: 1; } 10% { opacity: 1; } }
+.trace-node { animation: trace-node 160ms calc(var(--step) * 420ms) both; }
+.trace-edge { stroke-dasharray: 1; animation: trace-edge 300ms calc(var(--step) * 420ms + 120ms) ease-out both; }
+
 @media (prefers-reduced-motion: reduce) {
+  .trace-node, .trace-edge { animation: none; }
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 

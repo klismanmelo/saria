@@ -159,3 +159,7 @@ A execução usa o fluxo salvo e registra uma cópia dele, para que um resultado
 ## 32. A IA propõe regras, e o motor decide
 
 As regras da IA passam pela mesma revisão, item por item. Para falar de um resultado, ela precisa simular ou ler uma simulação feita. A ferramenta de propor regras não usa o modo estrito da API, que limita a complexidade somada dos formatos: o servidor confere e devolve os erros para ela corrigir.
+
+## 33. A página inicial usa o motor e as formas do produto
+
+O endereço `/` apresenta a SArIA a quem ainda não entrou, e quem já entrou vê o atalho para os projetos. A simulação dela roda no navegador com o mesmo motor do servidor, e os desenhos usam as mesmas formas e rotas do editor, para a página não prometer algo diferente do produto. Os exemplos ficam em `src/features/landing/examples.js`.
